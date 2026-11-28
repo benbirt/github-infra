@@ -118,3 +118,21 @@ resource "github_repository_pages" "this" {
   cname          = each.value.pages.domain
   https_enforced = true
 }
+
+# Turns on Dependabot alerts: GitHub warns when a dependency has a known
+# vulnerability.
+resource "github_repository_vulnerability_alerts" "this" {
+  for_each = local.repos
+
+  repository = github_repository.this[each.key].name
+  enabled    = true
+}
+
+# Opens Dependabot pull requests that update vulnerable dependencies to fixed
+# versions. Needs alerts on, so repository comes from the alert resource.
+resource "github_repository_dependabot_security_updates" "this" {
+  for_each = local.repos
+
+  repository = github_repository_vulnerability_alerts.this[each.key].repository
+  enabled    = true
+}
