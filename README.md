@@ -24,13 +24,22 @@ Settings change through pull requests editing `repos.jsonnet` or `github/`.
 [`settings.yaml`](.github/workflows/settings.yaml) plans on the pull request and
 applies on merge to `main`.
 
-The workflow uses two repository secrets:
+The Settings and Drift workflows use two repository secrets:
 
 - `ADMIN_TOKEN`: a fine-grained personal access token with read and write access
   to **Administration**, **Contents** and **Pages** on the managed repositories,
   held only by this repository.
 - `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with read and write access to
   the `github-infra-tofu-state` R2 state bucket only.
+
+### Drift
+
+[`drift.yaml`](.github/workflows/drift.yaml) plans `github/` daily and on manual
+runs without applying. If settings on GitHub differ from `github/`, it posts the
+plan on one open `drift` issue and fails the run so GitHub sends a failure
+notification; once a run finds no differences, it closes the issue. Put a change
+in `github/` or `repos.jsonnet` to keep it, or run the Settings workflow on
+`main` to revert it.
 
 ## Bazel updates
 
