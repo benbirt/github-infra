@@ -1,6 +1,6 @@
 # Repository settings, default-branch rulesets and GitHub Pages for every
 # repository under `managed` in repos.jsonnet (compiled by //:repos to
-# ../repos.json).
+# ../repos.json), with temporary overrides in as_found.tf.
 
 locals {
   repos = jsondecode(file("${path.module}/../repos.json")).managed
@@ -26,12 +26,12 @@ resource "github_repository" "this" {
   has_wiki        = false
   has_discussions = false
 
-  allow_merge_commit          = false
+  allow_merge_commit          = try(local.as_found[each.key].allow_merge_commit, false)
   allow_squash_merge          = true
   allow_rebase_merge          = true
-  allow_auto_merge            = true
+  allow_auto_merge            = try(local.as_found[each.key].allow_auto_merge, true)
   allow_update_branch         = false
-  delete_branch_on_merge      = true
+  delete_branch_on_merge      = try(local.as_found[each.key].delete_branch_on_merge, true)
   web_commit_signoff_required = false
   squash_merge_commit_title   = "COMMIT_OR_PR_TITLE"
   squash_merge_commit_message = "COMMIT_MESSAGES"
@@ -58,7 +58,7 @@ resource "github_repository" "this" {
 # are required unless direct_pushes is set; required_checks, when non-empty,
 # must come from GitHub Actions.
 resource "github_repository_ruleset" "default_branch" {
-  for_each = local.repos
+  for_each = { for name, repo in local.repos : name => repo if try(local.as_found[name].ruleset, true) }
 
   name        = "main"
   repository  = github_repository.this[each.key].name
@@ -120,7 +120,7 @@ resource "github_repository_pages" "this" {
 # Turns on Dependabot alerts: GitHub warns when a dependency has a known
 # vulnerability.
 resource "github_repository_vulnerability_alerts" "this" {
-  for_each = local.repos
+  for_each = { for name, repo in local.repos : name => repo if try(local.as_found[name].dependabot_alerts, true) }
 
   repository = github_repository.this[each.key].name
   enabled    = true
@@ -129,7 +129,7 @@ resource "github_repository_vulnerability_alerts" "this" {
 # Opens Dependabot pull requests that update vulnerable dependencies to fixed
 # versions. Needs alerts on, so repository comes from the alert resource.
 resource "github_repository_dependabot_security_updates" "this" {
-  for_each = local.repos
+  for_each = { for name, repo in local.repos : name => repo if try(local.as_found[name].dependabot_alerts, true) }
 
   repository = github_repository_vulnerability_alerts.this[each.key].repository
   enabled    = true

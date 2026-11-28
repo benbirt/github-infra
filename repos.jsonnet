@@ -60,6 +60,13 @@ local fork = 'Fork kept for upstream pull requests.';
       tofu: ['//github:github'],
     },
 
+    cv: {
+      visibility: 'private',
+      build: 'none',
+      required_checks: ['build'],
+      dependabot: ['github-actions'],
+    },
+
     rules_tofu: {
       description: 'Bazel rules for OpenTofu and Terraform configs',
       build: 'bazel',
@@ -107,7 +114,6 @@ local fork = 'Fork kept for upstream pull requests.';
   unmanaged: {
     C2SP: fork,
     'bazel-central-registry': fork,
-    cv: 'No ruleset or shared automation; last pushed in May 2026.',
     rules_tinygo: 'Fork; uses upstream workflows.',
     tessera: fork,
     'transparency-dev-formats': fork,
