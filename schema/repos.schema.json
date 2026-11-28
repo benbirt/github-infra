@@ -36,11 +36,6 @@
           "type": "string",
           "minLength": 1
         },
-        "wiki": {
-          "description": "Whether to enable the GitHub wiki.",
-          "type": "boolean",
-          "default": true
-        },
         "build": {
           "description": "Build and test system. Only bazel repositories receive Bazel updates or may set pages, tofu or bazel_updates.",
           "enum": ["bazel", "nix", "none"]
