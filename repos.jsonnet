@@ -44,7 +44,6 @@ local fork = 'Fork kept for upstream pull requests.';
     },
 
     'git-witness': {
-      wiki: false,
       build: 'none',
       // Its only workflow responds to issues, so nothing runs on pull requests.
       required_checks: [],
@@ -90,7 +89,6 @@ local fork = 'Fork kept for upstream pull requests.';
 
     'song-of-time': {
       description: 'Declarative, reproducible, impermanent NixOS config for termina',
-      wiki: false,
       visibility: 'private',
       build: 'nix',
       required_checks: ['termina', 'windfall'],

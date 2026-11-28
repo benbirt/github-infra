@@ -10,7 +10,7 @@ locals {
   github_actions_app_id = 15368
 }
 
-# Shared repository settings plus per-repository description, wiki, visibility
+# Shared repository settings plus per-repository description, visibility
 # and homepage. The homepage is https://<pages.domain> when Pages is set and
 # empty otherwise.
 resource "github_repository" "this" {
@@ -23,7 +23,7 @@ resource "github_repository" "this" {
 
   has_issues      = true
   has_projects    = true
-  has_wiki        = try(each.value.wiki, true)
+  has_wiki        = false
   has_discussions = false
 
   allow_merge_commit          = false
