@@ -107,7 +107,6 @@ local fork = 'Fork kept for upstream pull requests.';
   },
 
   unmanaged: {
-    '2dRPG': 'No ruleset or shared automation; last pushed in July 2026.',
     C2SP: fork,
     'bazel-central-registry': fork,
     cv: 'No ruleset or shared automation; last pushed in May 2026.',
