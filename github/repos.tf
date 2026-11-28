@@ -22,7 +22,7 @@ resource "github_repository" "this" {
   visibility   = try(each.value.visibility, "public")
 
   has_issues      = true
-  has_projects    = true
+  has_projects    = false
   has_wiki        = false
   has_discussions = false
 
