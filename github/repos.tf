@@ -26,7 +26,7 @@ resource "github_repository" "this" {
   has_wiki        = try(each.value.wiki, true)
   has_discussions = false
 
-  allow_merge_commit          = true
+  allow_merge_commit          = false
   allow_squash_merge          = true
   allow_rebase_merge          = true
   allow_auto_merge            = true
@@ -81,7 +81,7 @@ resource "github_repository_ruleset" "default_branch" {
     dynamic "pull_request" {
       for_each = try(each.value.direct_pushes, false) ? [] : [1]
       content {
-        allowed_merge_methods             = ["merge", "squash", "rebase"]
+        allowed_merge_methods             = ["squash", "rebase"]
         required_approving_review_count   = 0
         dismiss_stale_reviews_on_push     = false
         require_code_owner_review         = false
