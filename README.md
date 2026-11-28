@@ -46,8 +46,9 @@ in `github/` or `repos.jsonnet` to keep it, or run the Settings workflow on
 [`scheduled-bazel-updates.yaml`](.github/workflows/scheduled-bazel-updates.yaml)
 runs [`bazel-updates.yml`](.github/workflows/bazel-updates.yml) daily and on
 manual runs for every managed repository in `repos.jsonnet` with
-`build: bazel`, passing that repository's `bazel_updates` fields. Adding a
-Bazel repository to `repos.jsonnet` is enough; it needs no workflow of its own.
+`build: bazel`, passing that repository's `bazel_updates` and `auto_merge`
+fields. Adding a Bazel repository to `repos.jsonnet` is enough; it needs no
+workflow of its own.
 
 `bazel-updates.yml` makes the updates that Dependabot cannot. Dependabot's
 `bazel` updater evaluates `MODULE.bazel` without the files that module
@@ -106,3 +107,23 @@ Another repository can still call
 commit SHA with the release tag as a comment (`@<commit sha> # v1.1.0`) so
 Dependabot's `github-actions` updater updates both on new releases. Releases
 are tagged with full semantic versions so Dependabot can compare them.
+
+## Dependabot auto-merge
+
+[`dependabot-auto-merge.yaml`](.github/workflows/dependabot-auto-merge.yaml)
+runs hourly and on manual runs for every managed repository in `repos.jsonnet`
+whose `auto_merge` field is not `false`. It turns on auto-merge (squash) for
+each open, non-draft Dependabot pull request that does not have it yet; the
+merge then waits for the repository's required checks. If turning on auto-merge
+fails on one pull request, the error is reported, the rest still run and the
+job fails at the end.
+
+Managed repositories need no auto-merge workflow of their own and no
+`AUTOMATION_TOKEN` in their Dependabot secrets. Set `auto_merge: false` in
+`repos.jsonnet` to keep a repository's Dependabot and Bazel update pull
+requests manual.
+
+The workflow uses the `AUTOMATION_TOKEN` secret, which needs read and write
+access to **Pull requests** and **Contents** on each repository. Merges made
+with `GITHUB_TOKEN` trigger no workflows; `AUTOMATION_TOKEN` merges do, so the
+merge is deployed.
