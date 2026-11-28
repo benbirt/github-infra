@@ -1,0 +1,62 @@
+name: Scheduled Bazel updates
+
+# Runs bazel-updates.yml daily and on manual runs for every managed repository
+# in repos.jsonnet with build: bazel, passing each repository's bazel_updates
+# fields. A Bazel repository in the list needs no workflow of its own.
+
+on:
+  schedule:
+    - cron: "47 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repos:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+      - name: Bazel repositories
+        id: matrix
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          bazel build --lockfile_mode=error //:repos
+          # One matrix entry per Bazel repository, with defaults for omitted
+          # bazel_updates fields. Check auto_merge against null rather than
+          # using //, which would also replace an explicit false.
+          matrix=$(jq -c --arg owner "$OWNER" '{include: [
+            .managed | to_entries[] | select(.value.build == "bazel") | {
+              repository: "\($owner)/\(.key)",
+              skip_modules: ((.value.bazel_updates.skip_modules // []) | join(" ")),
+              bazelversion_files: ((.value.bazel_updates.bazelversion_files // [".bazelversion"]) | join(" ")),
+              auto_merge: (.value.bazel_updates.auto_merge | if . == null then true else . end)
+            }
+          ]}' bazel-bin/repos.json)
+          echo "$matrix" | jq .
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  update:
+    needs: repos
+    name: ${{ matrix.repository }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.repos.outputs.matrix) }}
+    uses: ./.github/workflows/bazel-updates.yml
+    with:
+      repository: ${{ matrix.repository }}
+      skip_modules: ${{ matrix.skip_modules }}
+      bazelversion_files: ${{ matrix.bazelversion_files }}
+      auto_merge: ${{ matrix.auto_merge }}
+    secrets:
+      AUTOMATION_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}

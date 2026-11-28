@@ -43,11 +43,16 @@ in `github/` or `repos.jsonnet` to keep it, or run the Settings workflow on
 
 ## Bazel updates
 
-[`bazel-updates.yml`](.github/workflows/bazel-updates.yml) makes the updates in
-a Bazel repository that Dependabot cannot. Dependabot's `bazel` updater
-evaluates `MODULE.bazel` without the files that module extensions read
-(rules_js reads `package.json`, gazelle's `go_deps` reads `go.mod`), so it
-fails wherever those are used.
+[`scheduled-bazel-updates.yaml`](.github/workflows/scheduled-bazel-updates.yaml)
+runs [`bazel-updates.yml`](.github/workflows/bazel-updates.yml) daily and on
+manual runs for every managed repository in `repos.jsonnet` with
+`build: bazel`, passing that repository's `bazel_updates` fields. Adding a
+Bazel repository to `repos.jsonnet` is enough; it needs no workflow of its own.
+
+`bazel-updates.yml` makes the updates that Dependabot cannot. Dependabot's
+`bazel` updater evaluates `MODULE.bazel` without the files that module
+extensions read (rules_js reads `package.json`, gazelle's `go_deps` reads
+`go.mod`), so it fails wherever those are used.
 
 Each kind of update gets its own branch, `bazel-updates/<kind>`, and pull
 request:
@@ -76,6 +81,7 @@ as integration-test workspaces) keep their own `bazel_dep` versions.
 
 | Input                | Default                                      | Meaning                                                                                                                                                                     |
 | -------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repository`         | calling repository                           | The repository to update, as `owner/name`.                                                                                                                                  |
 | `updates`            | `bazel-version modules node-version commits` | Which of `bazel-version`, `modules`, `node-version` and `commits` to make, separated by spaces.                                                                             |
 | `skip_modules`       | none                                         | Modules never to update, separated by spaces: neither their `bazel_dep` version nor their `git_override` commit. Modules named in an override never get a registry version. |
 | `bazelversion_files` | `.bazelversion`                              | The `.bazelversion` files to keep identical, separated by spaces. Glob patterns are expanded.                                                                               |
@@ -85,39 +91,18 @@ as integration-test workspaces) keep their own `bazel_dep` versions.
 
 The workflow needs an `AUTOMATION_TOKEN` secret: a fine-grained personal
 access token with read and write access to **Contents** and **Pull requests**
-in the calling repository. `GITHUB_TOKEN` will not do, because its pushes and
-merges trigger no workflows, so CI would not run on the pull request. The token
-is given only to the step that pushes and opens the pull request. The steps
-that run Bazel and module extensions never see it.
+in each repository it updates. `GITHUB_TOKEN` will not do, because its pushes
+and merges trigger no workflows, so CI would not run on the pull request. The
+token is given only to the step that pushes and opens the pull request. The
+steps that run Bazel and module extensions never see it.
 
 Auto-merge also needs **Allow auto-merge** turned on in the repository's
 settings.
 
-### Example caller
+### Calling directly
 
-`.github/workflows/bazel-updates.yaml`:
-
-```yaml
-name: Bazel updates
-
-on:
-  schedule:
-    - cron: "17 5 * * *"
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-jobs:
-  bazel-updates:
-    uses: benbirt/github-infra/.github/workflows/bazel-updates.yml@<commit sha> # v1.1.0
-    with:
-      skip_modules: platforms
-    secrets:
-      AUTOMATION_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
-```
-
-Pin the workflow by commit SHA with the release tag as a comment. Dependabot's
-`github-actions` updater then proposes new releases, updating both the SHA and
-the comment. Releases are tagged with full semantic versions (`v1.1.0`) so that
-Dependabot can compare them.
+Another repository can still call
+`benbirt/github-infra/.github/workflows/bazel-updates.yml` directly. Pin it by
+commit SHA with the release tag as a comment (`@<commit sha> # v1.1.0`) so
+Dependabot's `github-actions` updater updates both on new releases. Releases
+are tagged with full semantic versions so Dependabot can compare them.
