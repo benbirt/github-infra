@@ -46,6 +46,11 @@
           "items": { "type": "string", "minLength": 1 },
           "uniqueItems": true
         },
+        "auto_merge": {
+          "description": "Whether to turn on auto-merge (squash) for pull requests from Dependabot and the Bazel updates workflow.",
+          "type": "boolean",
+          "default": true
+        },
         "direct_pushes": {
           "description": "Whether commits may be pushed directly to the default branch without a pull request, for repositories whose own workflows commit there.",
           "type": "boolean",
@@ -101,11 +106,6 @@
               "items": { "type": "string", "minLength": 1 },
               "minItems": 1,
               "uniqueItems": true
-            },
-            "auto_merge": {
-              "description": "Whether to enable squash auto-merge on opened pull requests.",
-              "type": "boolean",
-              "default": true
             }
           }
         }

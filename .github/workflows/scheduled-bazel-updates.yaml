@@ -2,7 +2,8 @@ name: Scheduled Bazel updates
 
 # Runs bazel-updates.yml daily and on manual runs for every managed repository
 # in repos.jsonnet with build: bazel, passing each repository's bazel_updates
-# fields. A Bazel repository in the list needs no workflow of its own.
+# and auto_merge fields. A Bazel repository in the list needs no workflow of
+# its own.
 
 on:
   schedule:
@@ -33,14 +34,14 @@ jobs:
         run: |
           bazel build --lockfile_mode=error //:repos
           # One matrix entry per Bazel repository, with defaults for omitted
-          # bazel_updates fields. Check auto_merge against null rather than
-          # using //, which would also replace an explicit false.
+          # fields. Check auto_merge against null rather than using //, which
+          # would also replace an explicit false.
           matrix=$(jq -c --arg owner "$OWNER" '{include: [
             .managed | to_entries[] | select(.value.build == "bazel") | {
               repository: "\($owner)/\(.key)",
               skip_modules: ((.value.bazel_updates.skip_modules // []) | join(" ")),
               bazelversion_files: ((.value.bazel_updates.bazelversion_files // [".bazelversion"]) | join(" ")),
-              auto_merge: (.value.bazel_updates.auto_merge | if . == null then true else . end)
+              auto_merge: (.value.auto_merge | if . == null then true else . end)
             }
           ]}' bazel-bin/repos.json)
           echo "$matrix" | jq .

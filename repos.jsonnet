@@ -44,6 +44,10 @@ local fork = 'Fork kept for upstream pull requests.';
     },
 
     'git-witness': {
+      // Without required checks, auto-merge would merge Dependabot pull
+      // requests at once, untested. Stays manual until it has a check that
+      // tests the cosign action.
+      auto_merge: false,
       build: 'none',
       // Its only workflow responds to issues, so nothing runs on pull requests.
       required_checks: [],
@@ -53,6 +57,12 @@ local fork = 'Fork kept for upstream pull requests.';
     },
 
     'github-infra': {
+      // The Settings workflow does not plan Dependabot pull requests so
+      // ADMIN_TOKEN never reaches them; an auto-merged provider update would
+      // apply without a plan. Stays manual until issue #21 gives them a
+      // read-only plan. As a side effect, this repository's Bazel updates also
+      // wait for a person.
+      auto_merge: false,
       description: 'Shared configuration for the benbirt GitHub account: the repository list, managed repository settings and reusable GitHub Actions workflows.',
       build: 'bazel',
       required_checks: ['lint'],
@@ -89,8 +99,6 @@ local fork = 'Fork kept for upstream pull requests.';
           'e2e/*/.bazelversion',
           'tests/integration/*/.bazelversion',
         ],
-        // Update pull requests are merged manually because this is a library.
-        auto_merge: false,
       },
     },
 
