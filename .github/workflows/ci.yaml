@@ -1,8 +1,6 @@
 name: CI
 
-# Lints workflows with actionlint, which also runs shellcheck on every `run:`
-# script using the shellcheck preinstalled on GitHub's Ubuntu runners. Checks
-# formatting, lints Starlark files and runs the Bazel tests.
+# Runs the shared Bazel CI action against this repository.
 
 on:
   push:
@@ -18,35 +16,15 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Kept as "lint" for now: this repository's ruleset requires a check named
+  # "lint" until repos.jsonnet is updated.
   lint:
     runs-on: ubuntu-latest
-    env:
-      # Moved by hand: Dependabot does not see this download.
-      ACTIONLINT_VERSION: 1.7.12
-      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
     steps:
+      # Fetch only .github/actions so the local composite action is on disk;
+      # the action itself checks out the full repository.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install actionlint
-        run: |
-          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl -fsSLO "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
-          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum -c -
-          tar -xzf "${archive}" actionlint
-      - name: Lint workflows
-        run: ./actionlint -color
-      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
-        with:
-          bazelisk-cache: true
-          disk-cache: ${{ github.workflow }}
-          repository-cache: true
-      # Checks all git-tracked files using the formatters and settings from
-      # benbirt/bazel-style.
-      - name: Check formatting
-        run: bazel run --lockfile_mode=error //tools:format.check
-      # Fails on any buildifier warning in a Starlark file.
-      - name: Lint Starlark
-        run: bazel run --lockfile_mode=error //tools:lint
-      - name: Test
-        run: bazel test --lockfile_mode=error //...
+          sparse-checkout: .github/actions
+      - uses: ./.github/actions/bazel-ci
