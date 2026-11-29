@@ -11,15 +11,20 @@ name: OpenTofu
 #   and fails the run so GitHub sends a failure notification. Once a scheduled
 #   run finds no differences, it closes that issue.
 #
-# The calling repository provides tools/r2-keys.sh to derive R2 S3 keys from
-# CLOUDFLARE_API_TOKEN, grants issues: write, chooses the triggering paths and
-# sets the schedule. See README.md.
+# State lives in Cloudflare R2, authenticated with CLOUDFLARE_API_TOKEN and its
+# token ID in r2_access_key_id. The calling workflow grants issues: write,
+# chooses the triggering paths and sets the schedule. See README.md.
 
 on:
   workflow_call:
     inputs:
       target:
         description: The tf_deploy target to plan and apply, such as //infra:infra.
+        type: string
+        required: true
+      r2_access_key_id:
+        description: >-
+          The ID of the Cloudflare API token in CLOUDFLARE_API_TOKEN, exported as AWS_ACCESS_KEY_ID. Not a secret.
         type: string
         required: true
       check:
@@ -35,7 +40,7 @@ on:
     secrets:
       CLOUDFLARE_API_TOKEN:
         description: >-
-          A Cloudflare API token for the R2 state bucket. The calling repository's tools/r2-keys.sh derives S3 keys from it, and the job exports it as CLOUDFLARE_API_TOKEN.
+          A Cloudflare API token for the R2 state bucket. Exported as CLOUDFLARE_API_TOKEN; its SHA-256 is exported as AWS_SECRET_ACCESS_KEY.
         required: true
       ADMIN_TOKEN:
         description: A GitHub token passed to the github provider as GITHUB_TOKEN.
@@ -63,6 +68,7 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ inputs.r2_access_key_id }}
       GITHUB_TOKEN: ${{ secrets.ADMIN_TOKEN }}
       POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
       TARGET: ${{ inputs.target }}
@@ -70,13 +76,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: R2 keys
+      # R2's S3 API takes an API token's ID as the access key ID and the
+      # SHA-256 of the token as the secret access key:
+      # https://developers.cloudflare.com/r2/api/tokens/
+      - name: R2 secret access key
         run: |
-          keys=$(tools/r2-keys.sh)
-          while IFS= read -r line; do
-            echo "::add-mask::${line#*=}"
-            echo "$line" >> "$GITHUB_ENV"
-          done <<<"$keys"
+          secret=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d ' ' -f 1)
+          echo "::add-mask::$secret"
+          echo "AWS_SECRET_ACCESS_KEY=$secret" >> "$GITHUB_ENV"
       - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
           bazelisk-cache: true
