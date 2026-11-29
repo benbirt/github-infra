@@ -61,9 +61,8 @@ Concurrency is scoped per `target`: each pull request gets its own plan group
 where a newer push cancels an earlier run; drift runs share a group; applies
 share a group so they serialise and are never cancelled.
 
-The calling repository must provide `tools/r2-keys.sh` to derive R2 S3 keys from
-`CLOUDFLARE_API_TOKEN`, and its workflow chooses the triggering paths, sets the
-schedule and grants `issues: write`:
+The calling workflow chooses the triggering paths, sets the schedule and grants
+`issues: write`:
 
 ```yaml
 permissions:
@@ -75,23 +74,51 @@ jobs:
     uses: benbirt/github-infra/.github/workflows/tofu.yml@<commit sha> # <tag>
     with:
       target: //infra:infra
+      r2_access_key_id: <token id>
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
 
-| Input             | Default  | Meaning                                                                                                                   |
-| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `target`          | required | The `tf_deploy` target to plan and apply, such as `//infra:infra`.                                                        |
-| `check`           | none     | A target to `bazel run` before planning or applying.                                                                      |
-| `plan_dependabot` | `true`   | Whether to plan Dependabot pull requests. Planning them requires the same secrets in the repository's Dependabot secrets. |
+| Input              | Default  | Meaning                                                                                                                   |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `target`           | required | The `tf_deploy` target to plan and apply, such as `//infra:infra`.                                                        |
+| `r2_access_key_id` | required | ID of the token in `CLOUDFLARE_API_TOKEN`, exported as `AWS_ACCESS_KEY_ID`. Not a secret.                                 |
+| `check`            | none     | A target to `bazel run` before planning or applying.                                                                      |
+| `plan_dependabot`  | `true`   | Whether to plan Dependabot pull requests. Planning them requires the same secrets in the repository's Dependabot secrets. |
 
 Secrets:
 
 - `CLOUDFLARE_API_TOKEN` (required): Cloudflare API token for the R2 state
-  bucket. Passed to `tools/r2-keys.sh` and exported as `CLOUDFLARE_API_TOKEN`.
+  bucket. Exported as `CLOUDFLARE_API_TOKEN`. Its SHA-256 is masked in the log
+  and exported as `AWS_SECRET_ACCESS_KEY`.
 - `ADMIN_TOKEN` (optional): GitHub token passed to the `github` provider as
   `GITHUB_TOKEN`.
 - `POSTHOG_API_KEY` (optional): API key read by the `posthog` provider.
+
+### R2 state credentials
+
+[R2's S3 API](https://developers.cloudflare.com/r2/api/tokens/) takes an API
+token's ID as the access key ID and the token's SHA-256 as the secret access
+key. A token's ID is fixed for its life. Replacing the token produces a new ID,
+so every caller's `r2_access_key_id` must change with the secret. The ID is a
+workflow input rather than in `backend "s3"` because the S3 backend refuses to
+mix a configured `access_key` with a secret from the environment, and OpenTofu
+refuses sensitive values in a backend block.
+
+For an account-owned token, read its ID from Cloudflare's verify endpoint:
+
+```sh
+curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  https://api.cloudflare.com/client/v4/accounts/<account id>/tokens/verify \
+  | jq -r .result.id
+```
+
+To plan locally, export the same two variables:
+
+```sh
+export AWS_ACCESS_KEY_ID=<token id>
+export AWS_SECRET_ACCESS_KEY=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d ' ' -f 1)
+```
 
 ## Bazel updates
 

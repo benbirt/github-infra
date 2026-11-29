@@ -12,8 +12,9 @@ terraform {
 
   # State lives in Cloudflare R2 over its S3-compatible API, locked with an S3
   # lockfile rather than DynamoDB. The skip_* flags disable AWS-specific checks
-  # and checksums that R2 does not support. Run tools/r2-keys.sh to derive
-  # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY from CLOUDFLARE_API_TOKEN.
+  # and checksums that R2 does not support. The credentials come from the
+  # environment: AWS_ACCESS_KEY_ID is the ID of the Cloudflare API token and
+  # AWS_SECRET_ACCESS_KEY its SHA-256 (see tofu.yml).
   backend "s3" {
     bucket                      = "github-infra-tofu-state"
     key                         = "github/terraform.tfstate"
