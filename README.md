@@ -21,10 +21,12 @@ default-branch rulesets and GitHub Pages for every repository under `managed` in
 `repos.jsonnet`. See [`github/repos.tf`](github/repos.tf) for what is set.
 
 Settings change through pull requests editing `repos.jsonnet` or `github/`.
-[`settings.yaml`](.github/workflows/settings.yaml) plans on the pull request and
-applies on merge to `main`.
+[`settings.yaml`](.github/workflows/settings.yaml) calls
+[`tofu.yml`](#opentofu) for `//github:github`, planning on pull requests and
+applying on pushes and manual runs on `main`. It sets `plan_dependabot: false`
+so `ADMIN_TOKEN` never reaches Dependabot pull requests.
 
-The Settings and Drift workflows use two repository secrets:
+The Settings workflow uses two repository secrets:
 
 - `ADMIN_TOKEN`: a fine-grained personal access token with read and write access
   to **Administration**, **Contents** and **Pages** on the managed repositories,
@@ -34,12 +36,62 @@ The Settings and Drift workflows use two repository secrets:
 
 ### Drift
 
-[`drift.yaml`](.github/workflows/drift.yaml) plans `github/` daily and on manual
-runs without applying. If settings on GitHub differ from `github/`, it posts the
-plan on one open `drift` issue and fails the run so GitHub sends a failure
-notification; once a run finds no differences, it closes the issue. Put a change
-in `github/` or `repos.jsonnet` to keep it, or run the Settings workflow on
-`main` to revert it.
+The Settings workflow's schedule runs a drift plan of `//github:github` daily at
+06:43 UTC without applying; see [OpenTofu](#opentofu) for how drift issues are
+opened and closed. Put a change in `github/` or `repos.jsonnet` to keep it, or
+run the Settings workflow manually on `main` to revert it.
+
+## OpenTofu
+
+[`tofu.yml`](.github/workflows/tofu.yml) is a reusable workflow for rules_tofu
+`tf_deploy` targets. What it runs depends on the calling workflow's event:
+
+- `pull_request`: runs `<target>.plan` with `-lock=false`. Pull requests from
+  forks are skipped because they receive no secrets; Dependabot pull requests
+  are skipped when `plan_dependabot` is `false`.
+- `push` or `workflow_dispatch` on `main`: runs `<target>.apply` with
+  `-auto-approve` and `-lock-timeout=15m`.
+- `schedule`: runs `<target>.plan` with `-lock=false -detailed-exitcode`. On
+  differences, it comments on the open `drift` issue titled
+  `Drift: <target> differs from its configuration`, opening one if needed, and
+  fails the run so GitHub sends a failure notification. Once a scheduled run
+  finds no differences, it closes that issue.
+
+Concurrency is scoped per `target`: each pull request gets its own plan group
+where a newer push cancels an earlier run; drift runs share a group; applies
+share a group so they serialise and are never cancelled.
+
+The calling repository must provide `tools/r2-keys.sh` to derive R2 S3 keys from
+`CLOUDFLARE_API_TOKEN`, and its workflow chooses the triggering paths, sets the
+schedule and grants `issues: write`:
+
+```yaml
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  infra:
+    uses: benbirt/github-infra/.github/workflows/tofu.yml@<commit sha> # <tag>
+    with:
+      target: //infra:infra
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+```
+
+| Input             | Default  | Meaning                                                                                                                   |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `target`          | required | The `tf_deploy` target to plan and apply, such as `//infra:infra`.                                                        |
+| `check`           | none     | A target to `bazel run` before planning or applying.                                                                      |
+| `plan_dependabot` | `true`   | Whether to plan Dependabot pull requests. Planning them requires the same secrets in the repository's Dependabot secrets. |
+
+Secrets:
+
+- `CLOUDFLARE_API_TOKEN` (required): Cloudflare API token for the R2 state
+  bucket. Passed to `tools/r2-keys.sh` and exported as `CLOUDFLARE_API_TOKEN`.
+- `ADMIN_TOKEN` (optional): GitHub token passed to the `github` provider as
+  `GITHUB_TOKEN`.
+- `POSTHOG_API_KEY` (optional): API key read by the `posthog` provider.
 
 ## Bazel updates
 

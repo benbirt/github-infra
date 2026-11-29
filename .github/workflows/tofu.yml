@@ -1,0 +1,141 @@
+name: OpenTofu
+
+# Plans, applies and checks drift for a rules_tofu tf_deploy target. What runs
+# depends on the calling workflow's event:
+#
+# - pull_request: plans without the state lock.
+# - push or workflow_dispatch on main: applies with a 15-minute lock timeout.
+# - schedule: plans without the state lock using -detailed-exitcode. On
+#   differences, it comments on the open drift issue titled
+#   "Drift: <target> differs from its configuration", opening one if needed,
+#   and fails the run so GitHub sends a failure notification. Once a scheduled
+#   run finds no differences, it closes that issue.
+#
+# The calling repository provides tools/r2-keys.sh to derive R2 S3 keys from
+# CLOUDFLARE_API_TOKEN, grants issues: write, chooses the triggering paths and
+# sets the schedule. See README.md.
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        description: The tf_deploy target to plan and apply, such as //infra:infra.
+        type: string
+        required: true
+      check:
+        description: >-
+          A target to bazel run before planning or applying, such as a check of the configuration's inputs.
+        type: string
+        default: ""
+      plan_dependabot:
+        description: >-
+          Whether to plan Dependabot pull requests. Planning them requires the same secrets in the repository's Dependabot secrets.
+        type: boolean
+        default: true
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        description: >-
+          A Cloudflare API token for the R2 state bucket. The calling repository's tools/r2-keys.sh derives S3 keys from it, and the job exports it as CLOUDFLARE_API_TOKEN.
+        required: true
+      ADMIN_TOKEN:
+        description: A GitHub token passed to the github provider as GITHUB_TOKEN.
+        required: false
+      POSTHOG_API_KEY:
+        description: A PostHog API key read by the posthog provider.
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  tofu:
+    # Skip pull requests from forks, which receive no secrets, and Dependabot
+    # pull requests when plan_dependabot is false.
+    if: >-
+      github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && (inputs.plan_dependabot || github.event.pull_request.user.login != 'dependabot[bot]'))
+    runs-on: ubuntu-latest
+    # Scoped per target: each pull request gets its own plan group where a
+    # newer push cancels an earlier run; drift runs share a group; applies
+    # share a group so they serialise and are never cancelled.
+    concurrency:
+      group: tofu-${{ inputs.target }}-${{ github.event_name == 'pull_request' && format('plan-{0}', github.event.pull_request.number) || github.event_name == 'schedule' && 'drift' || 'apply' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+      POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: R2 keys
+        run: |
+          keys=$(tools/r2-keys.sh)
+          while IFS= read -r line; do
+            echo "::add-mask::${line#*=}"
+            echo "$line" >> "$GITHUB_ENV"
+          done <<<"$keys"
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+      - name: Check
+        if: inputs.check != ''
+        env:
+          CHECK: ${{ inputs.check }}
+        run: bazel run --lockfile_mode=error "$CHECK"
+      - name: Plan
+        if: github.event_name == 'pull_request'
+        run: bazel run --lockfile_mode=error "$TARGET.plan" -- -lock=false -no-color
+      - name: Apply
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        run: bazel run --lockfile_mode=error "$TARGET.apply" -- -lock-timeout=15m -auto-approve -no-color
+      - name: Drift plan
+        id: drift
+        if: github.event_name == 'schedule'
+        run: |
+          set +e
+          bazel run --lockfile_mode=error "$TARGET.plan" -- -lock=false -no-color -detailed-exitcode > "$RUNNER_TEMP/plan.txt"
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/plan.txt"
+          case "$code" in
+            0) echo "drift=false" >> "$GITHUB_OUTPUT" ;;
+            2) echo "drift=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+      - name: Report drift
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRIFT: ${{ steps.drift.outputs.drift }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Drift: $TARGET differs from its configuration"
+          # $t is a jq variable, not a shell one.
+          # shellcheck disable=SC2016
+          issue=$(gh issue list --label drift --state open --json number,title |
+            jq -r --arg t "$title" '[.[] | select(.title == $t)][0].number // empty')
+          if [[ "$DRIFT" == true ]]; then
+            plan=$(sed -e 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/plan.txt" |
+              sed -n '/^\(Note: Objects have changed\|OpenTofu used the selected providers\)/,/^Plan:/p' |
+              head -c 60000)
+            # shellcheck disable=SC2016
+            body=$(printf '%s\n\n```\n%s\n```\n\n[Run](%s)\n' \
+              "The scheduled plan of $TARGET found differences from its configuration." \
+              "$plan" "$RUN_URL")
+            gh label create drift --color B60205 --description "Infrastructure differs from its configuration" --force
+            if [[ -n "$issue" ]]; then
+              gh issue comment "$issue" --body "$body"
+            else
+              gh issue create --title "$title" --label drift --body "$body"
+            fi
+            echo "::error::$TARGET differs from its configuration; see the drift issue."
+            exit 1
+          elif [[ -n "$issue" ]]; then
+            gh issue close "$issue" --comment "No differences in [the latest run]($RUN_URL)."
+          fi
