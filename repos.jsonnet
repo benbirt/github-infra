@@ -77,6 +77,13 @@ local fork = 'Fork kept for upstream pull requests.';
       dependabot: ['github-actions'],
     },
 
+    posthog: {
+      description: "PostHog dashboards as OpenTofu for benbirt's sites, each typed against its site's events",
+      build: 'bazel',
+      required_checks: ['test'],
+      dependabot: ['npm', 'github-actions'],
+    },
+
     rules_tofu: {
       description: 'Bazel rules for OpenTofu and Terraform configs',
       build: 'bazel',
