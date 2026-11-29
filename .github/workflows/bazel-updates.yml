@@ -16,11 +16,17 @@ name: Bazel updates
 # merges trigger no workflows: CI would not run on the pull request, and the
 # merge would not be deployed.
 #
-# See README.md for the inputs and an example caller.
+# Called by scheduled-bazel-updates.yaml for every Bazel repository in
+# repos.jsonnet; another repository can also call it directly. See README.md.
 
 on:
   workflow_call:
     inputs:
+      repository:
+        description: >-
+          The repository to update, as owner/name. Defaults to the calling repository.
+        type: string
+        default: ""
       updates:
         description: >-
           Which updates to make, separated by spaces: any of bazel-version, modules, node-version and commits. node-version does nothing in a repository without rules_nodejs, and commits in one without a git_override pinned by commit.
@@ -43,11 +49,15 @@ on:
     secrets:
       AUTOMATION_TOKEN:
         description: >-
-          A fine-grained personal access token with read and write access to contents and pull requests in the calling repository.
+          A fine-grained personal access token with read and write access to contents and pull requests in the repository to update.
         required: true
 
 permissions:
   contents: read
+
+# An empty repository input means the calling repository.
+env:
+  REPOSITORY: ${{ inputs.repository || github.repository }}
 
 jobs:
   plan:
@@ -61,11 +71,12 @@ jobs:
       - id: base
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "base=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)" >> "$GITHUB_OUTPUT"
+        run: echo "base=$(gh api "repos/$REPOSITORY" --jq .default_branch)" >> "$GITHUB_OUTPUT"
 
       # For the git_override commit pins in MODULE.bazel.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ env.REPOSITORY }}
           ref: ${{ steps.base.outputs.base }}
           persist-credentials: false
 
@@ -122,8 +133,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    # Include the repository because one scheduled run updates several
+    # repositories whose branches share names. env is not in scope here.
     concurrency:
-      group: bazel-updates-${{ matrix.branch }}
+      group: bazel-updates-${{ inputs.repository || github.repository }}-${{ matrix.branch }}
     env:
       BRANCH: ${{ matrix.branch }}
     steps:
@@ -132,6 +145,7 @@ jobs:
       # the last step alone.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ env.REPOSITORY }}
           ref: ${{ needs.plan.outputs.base }}
           persist-credentials: false
 
@@ -271,6 +285,7 @@ jobs:
         # above that run newly fetched code.
         env:
           GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+          GH_REPO: ${{ env.REPOSITORY }}
           BASE: ${{ needs.plan.outputs.base }}
           AUTO_MERGE: ${{ inputs.auto_merge }}
         run: |
