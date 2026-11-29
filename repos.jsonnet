@@ -78,7 +78,7 @@ local fork = 'Fork kept for upstream pull requests.';
     },
 
     posthog: {
-      description: "PostHog dashboards as OpenTofu for benbirt's sites, each typed against its site's events",
+      description: 'Common utilities for managing PostHog resources',
       build: 'bazel',
       required_checks: ['test'],
       dependabot: ['npm', 'github-actions'],
