@@ -1,0 +1,75 @@
+name: Token access
+
+# Checks that the fine-grained tokens AUTOMATION_TOKEN and ADMIN_TOKEN can each
+# reach every managed repository in repos.jsonnet, catching missing access on
+# pull requests and daily runs before other workflows fail. The list is
+# compiled without the tokens, which go only to the API check; fork and
+# Dependabot pull requests skip the check because they receive no secrets.
+# Fetching a repository verifies only that it is in the token's access (404
+# otherwise), not its permission level, because the API reports the owner's
+# role rather than the token's.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "repos.jsonnet"
+      - ".github/workflows/token-access.yaml"
+  pull_request:
+    paths:
+      - "repos.jsonnet"
+      - ".github/workflows/token-access.yaml"
+  schedule:
+    - cron: "11 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repos:
+    runs-on: ubuntu-latest
+    outputs:
+      repos: ${{ steps.repos.outputs.repos }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+      - id: repos
+        run: |
+          bazel build --lockfile_mode=error //:repos
+          echo "repos=$(jq -c '.managed | keys' bazel-bin/repos.json)" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: repos
+    if: >-
+      github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        secret: [AUTOMATION_TOKEN, ADMIN_TOKEN]
+    name: ${{ matrix.secret }}
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets[matrix.secret] }}
+          SECRET: ${{ matrix.secret }}
+          OWNER: ${{ github.repository_owner }}
+          REPOS: ${{ needs.repos.outputs.repos }}
+        run: |
+          missing=0
+          for name in $(jq -r '.[]' <<<"$REPOS"); do
+            repo="$OWNER/$name"
+            if ! gh api "repos/$repo" --silent 2>/dev/null; then
+              echo "::error::$SECRET cannot reach $repo: add it to the token's repository access."
+              missing=1
+            else
+              echo "$SECRET reaches $repo"
+            fi
+          done
+          exit "$missing"

@@ -14,6 +14,12 @@ Run `bazel build //:repos` to compile the list to `bazel-bin/repos.json`. Run
 [`schema/repos.schema.json`](schema/repos.schema.json), which documents the
 fields and their defaults.
 
+When adding a repository under `managed`, include it in both `ADMIN_TOKEN` and
+`AUTOMATION_TOKEN`. [`token-access.yaml`](.github/workflows/token-access.yaml)
+checks that each token can reach every managed repository on pull requests and
+pushes to `main` that change `repos.jsonnet`, daily at 06:11 UTC and on manual
+runs, though it verifies repository access only and not permission levels.
+
 ## Repository settings
 
 The OpenTofu module in [`github/`](github/) manages repository settings,
