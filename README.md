@@ -120,6 +120,62 @@ export AWS_ACCESS_KEY_ID=<token id>
 export AWS_SECRET_ACCESS_KEY=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d ' ' -f 1)
 ```
 
+## Bazel CI
+
+[`bazel-ci`](.github/actions/bazel-ci/action.yml) is a composite action for
+Bazel repositories. It checks out the repository without keeping credentials,
+lints its workflows with a pinned `actionlint` release verified by SHA-256
+(updated by hand, as Dependabot does not see the download), sets up Bazel and
+runs the shared checks with `--lockfile_mode=error`: `bazel test //...` (exit
+code 4, no test targets, counts as success because everything was still built),
+the bazel-style format check (`//tools:format.check`) and Starlark lint
+(`//tools:lint`), followed by an optional `extra` command.
+
+With `pages_target`, it also builds that target, copies its single output
+directory (found with `bazel cquery --output=files`; anything else fails) out of
+`bazel-bin` and, on pushes to `main`, attests its provenance and uploads it as
+the Pages artifact for a `deploy` job in the calling workflow to publish.
+
+It is a composite action rather than a reusable workflow so its steps run inside
+the caller's job and the required status check keeps the caller's job name
+(`test` in Bazel repositories) instead of `<caller job> / <job>`. The caller
+grants the job its permissions: `contents: read`, plus `id-token: write` and
+`attestations: write` when deploying Pages.
+
+```yaml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: benbirt/github-infra/.github/actions/bazel-ci@<commit sha> # <tag>
+        with:
+          pages_target: //site:public
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment: github-pages
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+```
+
+A repository without Pages needs only the `test` job, with `contents: read` and
+no `pages_target`.
+
+| Input          | Default | Meaning                                                                                   |
+| -------------- | ------- | ----------------------------------------------------------------------------------------- |
+| `pages_target` | none    | Target whose output directory is the Pages site, such as `//site:public`.                 |
+| `pages_flags`  | none    | Extra flags for building `pages_target`, separated by spaces, such as `--config=release`. |
+| `extra`        | none    | Command to run after the shared checks (bazel-style uses it for its fixture test).        |
+
 ## Bazel updates
 
 [`scheduled-bazel-updates.yaml`](.github/workflows/scheduled-bazel-updates.yaml)
