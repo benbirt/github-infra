@@ -16,9 +16,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # Kept as "lint" for now: this repository's ruleset requires a check named
-  # "lint" until repos.jsonnet is updated.
-  lint:
+  test:
     runs-on: ubuntu-latest
     steps:
       # Fetch only .github/actions so the local composite action is on disk;
