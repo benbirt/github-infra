@@ -21,6 +21,11 @@ resource "github_repository" "this" {
   homepage_url = try("https://${each.value.pages.domain}", null)
   visibility   = try(each.value.visibility, "public")
 
+  # A new repository starts with a commit on its default branch. Without one
+  # nothing can reach that branch: the ruleset below requires a pull request,
+  # and a pull request needs a branch to target.
+  auto_init = true
+
   has_issues      = true
   has_projects    = false
   has_wiki        = false
@@ -52,6 +57,11 @@ resource "github_repository" "this" {
   # Removing a repository from `managed` archives it on GitHub rather than
   # deleting it.
   archive_on_destroy = true
+
+  # auto_init only means anything when the repository is created.
+  lifecycle {
+    ignore_changes = [auto_init]
+  }
 }
 
 # Protects the default branch against deletion and force pushes. Pull requests

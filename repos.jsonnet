@@ -22,7 +22,7 @@ local fork = 'Fork kept for upstream pull requests.';
       description: 'Source of benbirt.io, my personal site',
       build: 'bazel',
       required_checks: ['build'],
-      dependabot: ['opentofu', 'github-actions'],
+      dependabot: ['npm', 'opentofu', 'github-actions'],
       pages: { target: '//site:public', domain: 'benbirt.io' },
       tofu: ['//infra:infra'],
     },
@@ -81,7 +81,7 @@ local fork = 'Fork kept for upstream pull requests.';
       description: 'Common utilities for managing PostHog resources',
       build: 'bazel',
       required_checks: ['test'],
-      dependabot: ['npm', 'github-actions'],
+      dependabot: ['npm', 'opentofu', 'github-actions'],
     },
 
     rules_tofu: {
@@ -121,8 +121,9 @@ local fork = 'Fork kept for upstream pull requests.';
       description: 'A static viewer for transparency logs that verifies what it shows, in the browser. Currently covers the PAIC tlog-tiles logs.',
       build: 'bazel',
       required_checks: ['test'],
-      dependabot: ['npm', 'gomod', 'github-actions'],
+      dependabot: ['npm', 'gomod', 'opentofu', 'github-actions'],
       pages: { target: '//:site', domain: 'tlog.benbirt.io' },
+      tofu: ['//posthog:posthog'],
     },
   },
 
