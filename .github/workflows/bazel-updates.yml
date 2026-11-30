@@ -279,6 +279,16 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         run: bazel mod deps --lockfile_mode=update
 
+      # //tools:shared_files (from bazel-style's style() macro) rewrites
+      # tools/shared.bazelrc from the bazel_style module now in use, so an
+      # update carries the new copy and passes //tools:shared_files_test.
+      - name: Refresh the shared files
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          if bazel query //tools:shared_files >/dev/null 2>&1; then
+            bazel run //tools:shared_files
+          fi
+
       - name: Open or update the pull request
         if: steps.diff.outputs.changed == 'true'
         # The personal token is given to this step alone, not to the steps

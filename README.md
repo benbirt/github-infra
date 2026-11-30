@@ -206,7 +206,8 @@ request:
   such a `git_override`.
 
 Versions only move forwards. `MODULE.bazel.lock` is refreshed with
-`bazel mod deps --lockfile_mode=update`. A branch that already holds the same
+`bazel mod deps --lockfile_mode=update`, and `//tools:shared_files` is run if
+present to rewrite `tools/shared.bazelrc`. A branch that already holds the same
 update on top of the default branch is left alone, so a pull request waiting
 on CI is not restarted every day.
 
