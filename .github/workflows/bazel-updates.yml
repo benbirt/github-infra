@@ -233,8 +233,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       # A module that is not in a registry, pinned by the commit in its
-      # git_override, moves to the head of its remote's main branch: every
-      # module followed by commit is assumed to follow main.
+      # git_override, moves to the head of its remote's default branch.
       - name: Update the ${{ matrix.module }} commit
         if: matrix.kind == 'commit'
         env:
@@ -244,13 +243,13 @@ jobs:
           remote=$(override remote)
           old=$(override commit)
           [[ -n "$remote" && "$old" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no git_override with a remote and a commit for $MODULE in MODULE.bazel"; exit 1; }
-          # --exit-code exits 2 when the remote has no such branch.
+          # --exit-code exits 2 when the remote has no HEAD.
           status=0
-          heads=$(git ls-remote --exit-code "$remote" refs/heads/main) || status=$?
-          [ "$status" != 2 ] || { echo "::error::$remote, the remote of $MODULE, has no main branch"; exit 1; }
+          heads=$(git ls-remote --exit-code "$remote" HEAD) || status=$?
+          [ "$status" != 2 ] || { echo "::error::$remote, the remote of $MODULE, has no default branch"; exit 1; }
           [ "$status" = 0 ] || { echo "::error::could not read the branches of $remote"; exit 1; }
           new=$(cut -f1 <<< "$heads")
-          [[ "$new" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::unexpected head '$new' for main of $remote"; exit 1; }
+          [[ "$new" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::unexpected head '$new' for the default branch of $remote"; exit 1; }
           sed -i -E '/module_name = "'"$MODULE"'"/,/^\)/ s/commit = "[0-9a-f]{40}"/commit = "'"$new"'"/' MODULE.bazel
           {
             echo "TITLE=Update $MODULE to ${new:0:7}"
