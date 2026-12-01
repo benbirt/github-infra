@@ -200,10 +200,8 @@ request:
 - `node-version`: the newest Node in the major version already in use that
   the pinned rules_nodejs can fetch. It does nothing without rules_nodejs.
 - `commits`: each `git_override` with a `commit` and a `remote`, moved to the
-  head of the remote's `main` branch, on its own branch
-  `bazel-updates/<module>`. Every module followed by commit is assumed to
-  follow `main`; a remote without one fails the job. It does nothing without
-  such a `git_override`.
+  head of the remote's default branch, on its own branch
+  `bazel-updates/<module>`. It does nothing without such a `git_override`.
 
 Versions only move forwards. `MODULE.bazel.lock` is refreshed with
 `bazel mod deps --lockfile_mode=update`. A branch that already holds the same
