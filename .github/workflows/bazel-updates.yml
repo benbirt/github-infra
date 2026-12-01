@@ -278,6 +278,17 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         run: bazel mod deps --lockfile_mode=update
 
+      # Refreshes committed copies of generated files (such as
+      # tools/shared.bazelrc from bazel_style): write_source_files tests fail
+      # while a copy is stale, so the commit carries the new copies.
+      - name: Refresh generated source files
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          targets=$(bazel query 'kind("write_source_file", //...)' 2>/dev/null || true)
+          for target in $targets; do
+            bazel run "$target"
+          done
+
       - name: Open or update the pull request
         if: steps.diff.outputs.changed == 'true'
         # The personal token is given to this step alone, not to the steps
