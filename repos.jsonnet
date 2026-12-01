@@ -120,7 +120,6 @@ local bazel = { build: 'bazel', required_checks: ['test'] };
   unmanaged: {
     C2SP: fork,
     'bazel-central-registry': fork,
-    rules_tinygo: 'Fork; uses upstream workflows.',
     tessera: fork,
     'transparency-dev-formats': fork,
   },
