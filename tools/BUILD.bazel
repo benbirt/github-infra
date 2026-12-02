@@ -1,3 +1,4 @@
+load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("@bazel_style//:defs.bzl", "style")
 
 # Creates three `bazel run` targets:
@@ -5,3 +6,11 @@ load("@bazel_style//:defs.bzl", "style")
 #   //tools:format.check - fails if any file would change
 #   //tools:lint         - lints Starlark files
 style()
+
+# Copies bazel-style's shared .bazelrc into the repository, because Bazel
+# cannot import one from another module. `bazel run //tools:bazelrc` refreshes
+# the copy; `//tools:bazelrc_test` fails while it is stale.
+write_source_files(
+    name = "bazelrc",
+    files = {"shared.bazelrc": "@bazel_style//bazelrc:shared.bazelrc"},
+)

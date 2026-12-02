@@ -14,11 +14,15 @@ bazel_dep(name = "jsonnet", version = "0.22.0")
 jsonnet = use_extension("@rules_jsonnet//jsonnet:extensions.bzl", "jsonnet")
 jsonnet.compiler(name = "cpp")
 
-# Shared formatting and Starlark linting targets; see tools/BUILD.bazel.
+# Provides write_source_files; see tools/BUILD.bazel.
+bazel_dep(name = "bazel_lib", version = "3.8.0", dev_dependency = True)
+
+# Shared formatting, Starlark linting and Bazel settings; see
+# tools/BUILD.bazel.
 bazel_dep(name = "bazel_style", version = "0.0.0", dev_dependency = True)
 git_override(
     module_name = "bazel_style",
-    commit = "bc60126ccfc3e45b9ef984771b8a34457aea0dbd",
+    commit = "7643aa02b0cdd9bd5251de439478ca6ca4ea81e0",
     remote = "https://github.com/benbirt/bazel-style.git",
 )
 
