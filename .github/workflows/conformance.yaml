@@ -1,0 +1,106 @@
+name: Conformance
+
+# Checks every managed repository's default branch against repos.jsonnet daily
+# at 07:27 UTC, on pushes to main that change the list or check, and on manual
+# runs. Read-only: it never modifies a repository.
+#
+# The repos job builds repos.json and //tools/conformance without tokens and
+# uploads them. The check job downloads them and runs the binary in the Check
+# step, the only step that receives AUTOMATION_TOKEN, so no Bazel or fetched
+# build code runs where the token is. AUTOMATION_TOKEN needs read access to all
+# of the account's repositories, private ones included.
+#
+# On differences, updates the body of the open conformance issue titled
+# "Conformance: repositories differ from repos.jsonnet", opening one if needed,
+# and fails the run so GitHub sends a failure notification. Once a run finds no
+# differences, it closes that issue. See README.md for what tools/conformance
+# checks.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "repos.jsonnet"
+      - "tools/conformance/**"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/conformance.yaml"
+  schedule:
+    - cron: "27 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: conformance
+
+jobs:
+  repos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+      - run: |
+          bazel build --lockfile_mode=error //:repos //tools/conformance
+          mkdir "$RUNNER_TEMP/conformance"
+          cp bazel-bin/repos.json bazel-bin/tools/conformance/conformance_/conformance "$RUNNER_TEMP/conformance/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance
+          path: ${{ runner.temp }}/conformance
+
+  check:
+    needs: repos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: conformance
+          path: ${{ runner.temp }}/conformance
+      - name: Check
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          chmod +x "$RUNNER_TEMP/conformance/conformance"
+          status=0
+          "$RUNNER_TEMP/conformance/conformance" -manifest "$RUNNER_TEMP/conformance/repos.json" > "$RUNNER_TEMP/findings.md" || status=$?
+          case "$status" in
+            0) echo "differs=false" >> "$GITHUB_OUTPUT" ;;
+            1) echo "differs=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$status" ;;
+          esac
+          cat "$RUNNER_TEMP/findings.md"
+      - name: Report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DIFFERS: ${{ steps.check.outputs.differs }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Conformance: repositories differ from repos.jsonnet"
+          issue=$(gh issue list --label conformance --state open --json number --jq '.[0].number // empty')
+          if [[ "$DIFFERS" == true ]]; then
+            body=$(printf '%s\n\n%s\n\n[Run](%s)\n' \
+              "These repositories differ from what repos.jsonnet and the shared setup expect." \
+              "$(cat "$RUNNER_TEMP/findings.md")" "$RUN_URL")
+            gh label create conformance --color FBCA04 --description "Repositories differ from repos.jsonnet" --force
+            if [[ -n "$issue" ]]; then
+              gh issue edit "$issue" --body "$body"
+            else
+              gh issue create --title "$title" --label conformance --body "$body"
+            fi
+            echo "::error::Repositories differ from repos.jsonnet; see the conformance issue."
+            exit 1
+          elif [[ -n "$issue" ]]; then
+            gh issue close "$issue" --comment "No differences in [the latest run]($RUN_URL)."
+          fi

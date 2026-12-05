@@ -1,0 +1,24 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+go_library(
+    name = "conformance_lib",
+    srcs = [
+        "conformance.go",
+        "main.go",
+    ],
+    importpath = "github.com/benbirt/github-infra/tools/conformance",
+    visibility = ["//visibility:private"],
+    deps = ["@in_gopkg_yaml_v3//:yaml_v3"],
+)
+
+go_binary(
+    name = "conformance",
+    embed = [":conformance_lib"],
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "conformance_test",
+    srcs = ["conformance_test.go"],
+    embed = [":conformance_lib"],
+)
