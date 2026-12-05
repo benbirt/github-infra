@@ -262,3 +262,43 @@ The workflow uses the `AUTOMATION_TOKEN` secret, which needs read and write
 access to **Pull requests** and **Contents** on each repository. Merges made
 with `GITHUB_TOKEN` trigger no workflows; `AUTOMATION_TOKEN` merges do, so the
 merge is deployed.
+
+## Conformance
+
+[`conformance.yaml`](.github/workflows/conformance.yaml) runs
+[`tools/conformance.sh`](tools/conformance.sh) daily at 07:27 UTC, on pushes to
+`main` that change `repos.jsonnet`, `tools/conformance.sh` or
+`conformance.yaml`, and on manual runs. The script reads files from each
+managed repository's default branch through the GitHub API and checks that they
+match `repos.jsonnet` and the shared setup:
+
+- The package ecosystems in `.github/dependabot.yml` match `dependabot`.
+- No `bazel-updates` or `dependabot-auto-merge` workflow exists outside
+  `github-infra`.
+- For a Bazel repository whose sole required check is `test`, exactly one
+  workflow runs `bazel-ci` in a `test` job, with `pages_target` matching
+  `pages.target`, or unset when the repository has no `pages` entry.
+- The targets passed to `tofu.yml` across the repository's workflows match
+  `tofu`.
+- For every Bazel repository, `.bazelrc` starts with
+  `import %workspace%/tools/shared.bazelrc`, `tools/BUILD.bazel` copies
+  `bazel_style`'s `shared.bazelrc`, and `.gitignore` ignores `bazel-*` and
+  `.bazelrc.user`. `.gitignore` is checked here rather than generated.
+
+The workflow compiles `repos.json` in a job with no tokens; only the step that
+runs `tools/conformance.sh` receives `AUTOMATION_TOKEN`, which needs read
+access to every managed repository, private ones included.
+
+On differences, the workflow updates the body of the open `conformance` issue
+titled `Conformance: repositories differ from repos.jsonnet`, opening one if
+needed, and fails the run so GitHub sends a failure notification. Once a run
+finds no differences, it closes that issue. The check is report-only: fix a
+difference with a pull request in the repository concerned or a change to
+`repos.jsonnet`.
+
+To run it locally with `gh`, `jq` and `yq` installed:
+
+```sh
+bazel build //:repos
+OWNER=benbirt GH_TOKEN=<token> tools/conformance.sh bazel-bin/repos.json
+```
