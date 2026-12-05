@@ -266,9 +266,9 @@ merge is deployed.
 ## Conformance
 
 [`conformance.yaml`](.github/workflows/conformance.yaml) runs
-[`tools/conformance.sh`](tools/conformance.sh) daily at 07:27 UTC, on pushes to
-`main` that change `repos.jsonnet`, `tools/conformance.sh` or
-`conformance.yaml`, and on manual runs. The script reads files from each
+[`tools/conformance/`](tools/conformance/) daily at 07:27 UTC, on pushes to
+`main` that change `repos.jsonnet`, `tools/conformance/`, `go.mod`, `go.sum` or
+`conformance.yaml`, and on manual runs. The program reads files from each
 managed repository's default branch through the GitHub API and checks that they
 match `repos.jsonnet` and the shared setup:
 
@@ -285,9 +285,11 @@ match `repos.jsonnet` and the shared setup:
   `bazel_style`'s `shared.bazelrc`, and `.gitignore` ignores `bazel-*` and
   `.bazelrc.user`. `.gitignore` is checked here rather than generated.
 
-The workflow compiles `repos.json` in a job with no tokens; only the step that
-runs `tools/conformance.sh` receives `AUTOMATION_TOKEN`, which needs read
-access to every managed repository, private ones included.
+The workflow builds `repos.json` and `//tools/conformance` in a job with no
+tokens and uploads them; the check job downloads them and runs the binary in the
+only step that receives `AUTOMATION_TOKEN`, so no Bazel or fetched build code
+runs where the token is. `AUTOMATION_TOKEN` needs read access to every managed
+repository, private ones included.
 
 On differences, the workflow updates the body of the open `conformance` issue
 titled `Conformance: repositories differ from repos.jsonnet`, opening one if
@@ -296,9 +298,9 @@ finds no differences, it closes that issue. The check is report-only: fix a
 difference with a pull request in the repository concerned or a change to
 `repos.jsonnet`.
 
-To run it locally with `gh`, `jq` and `yq` installed:
+To run it locally:
 
 ```sh
 bazel build //:repos
-OWNER=benbirt GH_TOKEN=<token> tools/conformance.sh bazel-bin/repos.json
+OWNER=benbirt GH_TOKEN=<token> bazel run //tools/conformance -- -manifest "$PWD/bazel-bin/repos.json"
 ```
