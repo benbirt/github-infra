@@ -60,7 +60,7 @@ local bazel = { build: 'bazel', required_checks: ['test'] };
       // wait for a person.
       auto_merge: false,
       description: 'Shared configuration for the benbirt GitHub account: the repository list, managed repository settings and reusable GitHub Actions workflows.',
-      dependabot: ['github-actions', 'pip', 'opentofu'],
+      dependabot: ['github-actions', 'pip', 'opentofu', 'gomod'],
       tofu: ['//github:github'],
     },
 
