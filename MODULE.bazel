@@ -18,7 +18,7 @@ jsonnet.compiler(name = "cpp")
 bazel_dep(name = "bazel_style", version = "0.0.0", dev_dependency = True)
 git_override(
     module_name = "bazel_style",
-    commit = "bc60126ccfc3e45b9ef984771b8a34457aea0dbd",
+    commit = "96403d0540e4527f3adb535279df0094497cc2ec",
     remote = "https://github.com/benbirt/bazel-style.git",
 )
 
