@@ -24,7 +24,7 @@ git_override(
 
 # Runs check-jsonschema and locks its requirements with uv; see
 # schema/BUILD.bazel.
-bazel_dep(name = "rules_python", version = "2.5.1", dev_dependency = True)
+bazel_dep(name = "rules_python", version = "2.5.2", dev_dependency = True)
 
 pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip", dev_dependency = True)
 pip.parse(
