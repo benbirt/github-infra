@@ -98,6 +98,9 @@ func TestDifferences(t *testing.T) {
 		{"unpinned", func(f fakeRepo, r *repo) {
 			f[".github/workflows/extra.yml"] = "jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v7\n"
 		}, "site: .github/workflows/extra.yml uses actions/checkout@v7, which is not pinned to a commit"},
+		{"same repository", func(f fakeRepo, r *repo) {
+			f[".github/workflows/extra.yml"] = "jobs:\n  x:\n    uses: $/.github/workflows/common.yml\n  y:\n    steps:\n      - uses: ./.github/actions/a\n      - uses: actions/checkout@v7\n"
+		}, "site: .github/workflows/extra.yml uses actions/checkout@v7, which is not pinned to a commit"},
 		{"declared tag pin", func(f fakeRepo, r *repo) {
 			f[".github/workflows/extra.yml"] = "jobs:\n  x:\n    uses: org/repo/.github/workflows/w.yaml@v1\n  y:\n    steps:\n      - uses: actions/checkout@v7\n"
 			r.TagPinned = []string{"org/repo/.github/workflows/w.yaml"}

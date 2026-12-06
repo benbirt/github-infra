@@ -273,8 +273,12 @@ managed repository's default branch through the GitHub API and checks that they
 match `repos.jsonnet` and the shared setup:
 
 - The package ecosystems in `.github/dependabot.yml` match `dependabot`.
+- Workflow files in `.github/workflows/` are named `.yml`, not `.yaml`.
 - No `bazel-updates` or `dependabot-auto-merge` workflow exists outside
   `github-infra`.
+- Every action and reusable workflow referenced in `.github/workflows/` is
+  pinned to a 40-character commit SHA, apart from local (`./` and `$/`) references,
+  `docker://` images and entries in `tag_pinned`.
 - For a Bazel repository whose sole required check is `test`, exactly one
   workflow runs `bazel-ci` in a `test` job, with `pages_target` matching
   `pages.target`, or unset when the repository has no `pages` entry.

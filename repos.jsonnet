@@ -77,8 +77,8 @@ local bazel = { build: 'bazel', required_checks: ['test'] };
     },
 
     rules_tofu: bazel {
-      // BCR's attestation checks run on these release workflows, so they stay on
-      // the release tags their documentation gives.
+      // Documented with release tags; pin changes are only tested on a release,
+      // and whether BCR's attestation checks accept a commit pin is unverified.
       tag_pinned: [
         'bazel-contrib/.github/.github/workflows/release_ruleset.yaml',
         'bazel-contrib/publish-to-bcr/.github/workflows/publish.yaml',

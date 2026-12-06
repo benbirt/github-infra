@@ -117,7 +117,7 @@ func check(name string, r repo, f fetcher) ([]string, error) {
 				uses = append(uses, s.Uses)
 			}
 			for _, u := range uses {
-				if u == "" || strings.HasPrefix(u, "./") || strings.HasPrefix(u, "docker://") || pinned.MatchString(u) {
+				if u == "" || strings.HasPrefix(u, "./") || strings.HasPrefix(u, "$/") || strings.HasPrefix(u, "docker://") || pinned.MatchString(u) {
 					continue
 				}
 				if action, _, _ := strings.Cut(u, "@"); !slices.Contains(r.TagPinned, action) {
