@@ -77,6 +77,12 @@ local bazel = { build: 'bazel', required_checks: ['test'] };
     },
 
     rules_tofu: bazel {
+      // BCR's attestation checks run on these release workflows, so they stay on
+      // the release tags their documentation gives.
+      tag_pinned: [
+        'bazel-contrib/.github/.github/workflows/release_ruleset.yaml',
+        'bazel-contrib/publish-to-bcr/.github/workflows/publish.yaml',
+      ],
       description: 'Bazel rules for OpenTofu and Terraform configs',
       // Keeps its own CI: bazel-ci does not cover its OS/Bazel matrix or lint.
       required_checks: [
