@@ -1,6 +1,6 @@
-# Weekly updates of the actions the workflows use, the Python packages in
-# schema/requirements.txt, the OpenTofu providers in github/ and the Go modules
-# in go.mod.
+# Weekly updates of the actions the workflows use, the OpenTofu providers in
+# github/ and the Go modules in go.mod. Python packages in
+# schema/requirements.txt are updated by .github/workflows/bazel-updates.yml.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -11,16 +11,6 @@ updates:
       default-days: 3
     groups:
       github-actions:
-        patterns: ["*"]
-
-  - package-ecosystem: pip
-    directory: /schema
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 3
-    groups:
-      pip:
         patterns: ["*"]
 
   - package-ecosystem: opentofu

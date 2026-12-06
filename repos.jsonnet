@@ -17,7 +17,7 @@ local bazel = { build: 'bazel', required_checks: ['test'] };
   managed: {
     'bazel-style': bazel {
       description: "Shared formatting and lint configuration for benbirt's Bazel repositories",
-      dependabot: ['npm', 'pip', 'github-actions'],
+      dependabot: ['npm', 'github-actions'],
     },
 
     'benbirt.io': bazel {
@@ -60,7 +60,7 @@ local bazel = { build: 'bazel', required_checks: ['test'] };
       // wait for a person.
       auto_merge: false,
       description: 'Shared configuration for the benbirt GitHub account: the repository list, managed repository settings and reusable GitHub Actions workflows.',
-      dependabot: ['github-actions', 'pip', 'opentofu', 'gomod'],
+      dependabot: ['github-actions', 'opentofu', 'gomod'],
       tofu: ['//github:github'],
     },
 
