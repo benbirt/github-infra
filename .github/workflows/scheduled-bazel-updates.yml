@@ -41,6 +41,7 @@ jobs:
               repository: "\($owner)/\(.key)",
               skip_modules: ((.value.bazel_updates.skip_modules // []) | join(" ")),
               bazelversion_files: ((.value.bazel_updates.bazelversion_files // [".bazelversion"]) | join(" ")),
+              requirements: ((.value.bazel_updates.requirements // []) | join(" ")),
               auto_merge: (.value.auto_merge | if . == null then true else . end)
             }
           ]}' bazel-bin/repos.json)
@@ -58,6 +59,7 @@ jobs:
       repository: ${{ matrix.repository }}
       skip_modules: ${{ matrix.skip_modules }}
       bazelversion_files: ${{ matrix.bazelversion_files }}
+      requirements: ${{ matrix.requirements }}
       auto_merge: ${{ matrix.auto_merge }}
     secrets:
       AUTOMATION_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}

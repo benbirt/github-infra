@@ -113,6 +113,13 @@
               "items": { "type": "string", "minLength": 1 },
               "minItems": 1,
               "uniqueItems": true
+            },
+            "requirements": {
+              "description": "rules_python uv lock targets to update. Nothing checks that every lock target is listed, so an unlisted one is never updated.",
+              "type": "array",
+              "items": { "$ref": "#/$defs/label" },
+              "minItems": 1,
+              "uniqueItems": true
             }
           }
         }

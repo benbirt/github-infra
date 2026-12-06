@@ -1,15 +1,18 @@
 name: Bazel updates
 
-# Makes the updates in a Bazel repository that Dependabot cannot: the Bazel
-# version, the bazel_dep versions from the Bazel Central Registry, the Node
-# version and modules followed by git commit. Each kind of update gets its own
-# branch (bazel-updates/<kind>, or bazel-updates/<module> for a module
-# followed by commit) and pull request.
+# Updates the Bazel version, the bazel_dep versions from the Bazel Central
+# Registry, the Node version, uv-locked Python requirements and modules
+# followed by git commit. Each kind of update gets its own branch
+# (bazel-updates/<kind>, or bazel-updates/<module> for a module followed by
+# commit) and pull request.
 #
 # Dependabot's Bazel support evaluates MODULE.bazel without the files that
 # module extensions read (rules_js reads package.json and
 # pnpm-workspace.yaml, gazelle's go_deps reads go.mod), so it fails in any
-# repository that uses them.
+# repository that uses them. Dependabot's pip updater edits requirements files
+# without updating MODULE.bazel.lock. Because rules_python's pip extension
+# records each requirement's URLs and hashes in that lockfile, those pull
+# requests fail CI under --lockfile_mode=error.
 #
 # The branch is pushed and the pull request opened with a personal token
 # (the AUTOMATION_TOKEN secret) rather than GITHUB_TOKEN, whose pushes and
@@ -29,12 +32,17 @@ on:
         default: ""
       updates:
         description: >-
-          Which updates to make, separated by spaces: any of bazel-version, modules, node-version and commits. node-version does nothing in a repository without rules_nodejs, and commits in one without a git_override pinned by commit.
+          Which updates to make, separated by spaces: any of bazel-version, modules, node-version, requirements and commits. node-version does nothing in a repository without rules_nodejs, and commits in one without a git_override pinned by commit. requirements does nothing unless the requirements input names a target.
         type: string
-        default: bazel-version modules node-version commits
+        default: bazel-version modules node-version requirements commits
       skip_modules:
         description: >-
           Module names never to update, separated by spaces: neither their bazel_dep version nor their git_override commit. Modules named in an override are never given a registry version.
+        type: string
+        default: ""
+      requirements:
+        description: >-
+          Labels of the rules_python uv lock targets to update, separated by spaces, such as //schema:requirements.
         type: string
         default: ""
       bazelversion_files:
@@ -86,6 +94,7 @@ jobs:
         env:
           BASE: ${{ steps.base.outputs.base }}
           UPDATES: ${{ inputs.updates }}
+          REQUIREMENTS: ${{ inputs.requirements }}
           SKIP_MODULES: ${{ inputs.skip_modules }}
         run: |
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
@@ -95,6 +104,12 @@ jobs:
             case "$kind" in
               bazel-version | modules | node-version)
                 entries+=("$(jq -cn --arg kind "$kind" '{kind: $kind, branch: "bazel-updates/\($kind)"}')")
+                ;;
+              requirements)
+                # No entry when empty so no job runs with nothing to update.
+                if [ -n "${REQUIREMENTS//[[:space:]]/}" ]; then
+                  entries+=("$(jq -cn '{kind: "requirements", branch: "bazel-updates/requirements"}')")
+                fi
                 ;;
               commits)
                 # Each git_override( ... ) block, ending at a ")" at the start
@@ -115,7 +130,7 @@ jobs:
                 done
                 [ "$found" = 1 ] || echo "::notice::No git_override pinned by commit in MODULE.bazel, so no commits to update."
                 ;;
-              *) echo "::error::unknown update '$kind' in updates: use bazel-version, modules, node-version or commits"; exit 1 ;;
+              *) echo "::error::unknown update '$kind' in updates: use bazel-version, modules, node-version, requirements or commits"; exit 1 ;;
             esac
           done
           if [ "${#entries[@]}" -gt 0 ]; then
@@ -256,6 +271,38 @@ jobs:
             echo "BODY=Changes upstream: ${remote%.git}/compare/$old...$new"
           } >> "$GITHUB_ENV"
 
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        if: matrix.kind == 'requirements'
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+
+      # The rules_python uv lock macro provides <name>.run for passing extra
+      # arguments to uv. Each target rewrites its output file with the newest
+      # allowed versions published at least three days ago. The three days
+      # match the Dependabot cooldown.
+      - name: Update the Python requirements
+        if: matrix.kind == 'requirements'
+        env:
+          REQUIREMENTS: ${{ inputs.requirements }}
+        run: |
+          for target in $REQUIREMENTS; do
+            bazel run "$target.run" -- --upgrade --exclude-newer "3 days"
+          done
+          # Updated pins as "name old to new" and added pins as "name new".
+          body=$(git diff --unified=0 | awk '
+            match($0, /^[-+][A-Za-z0-9._-]+==[^ ]+/) {
+              split(substr($0, 2, RLENGTH - 1), pin, "==")
+              if (substr($0, 1, 1) == "-") { old[pin[1]] = pin[2]; next }
+              if (pin[1] in old) printf "%s%s %s to %s", sep, pin[1], old[pin[1]], pin[2]
+              else printf "%s%s %s", sep, pin[1], pin[2]
+              sep = ", "
+            }')
+          {
+            echo "TITLE=Update Python requirements"
+            echo "BODY=$body"
+          } >> "$GITHUB_ENV"
+
       - name: Check for changes
         id: diff
         run: |
@@ -267,7 +314,7 @@ jobs:
           fi
 
       - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
-        if: steps.diff.outputs.changed == 'true'
+        if: steps.diff.outputs.changed == 'true' && matrix.kind != 'requirements'
         with:
           bazelisk-cache: true
           repository-cache: true
