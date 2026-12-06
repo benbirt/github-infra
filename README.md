@@ -21,7 +21,7 @@ default-branch rulesets and GitHub Pages for every repository under `managed` in
 `repos.jsonnet`. See [`github/repos.tf`](github/repos.tf) for what is set.
 
 Settings change through pull requests editing `repos.jsonnet` or `github/`.
-[`settings.yaml`](.github/workflows/settings.yaml) calls
+[`settings.yml`](.github/workflows/settings.yml) calls
 [`tofu.yml`](#opentofu) for `//github:github`, planning on pull requests and
 applying on pushes and manual runs on `main`. It sets `plan_dependabot: false`
 so `ADMIN_TOKEN` never reaches Dependabot pull requests.
@@ -178,7 +178,7 @@ no `pages_target`.
 
 ## Bazel updates
 
-[`scheduled-bazel-updates.yaml`](.github/workflows/scheduled-bazel-updates.yaml)
+[`scheduled-bazel-updates.yml`](.github/workflows/scheduled-bazel-updates.yml)
 runs [`bazel-updates.yml`](.github/workflows/bazel-updates.yml) daily and on
 manual runs for every managed repository in `repos.jsonnet` with
 `build: bazel`, passing that repository's `bazel_updates` and `auto_merge`
@@ -245,7 +245,7 @@ are tagged with full semantic versions so Dependabot can compare them.
 
 ## Dependabot auto-merge
 
-[`dependabot-auto-merge.yaml`](.github/workflows/dependabot-auto-merge.yaml)
+[`dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml)
 runs hourly and on manual runs for every managed repository in `repos.jsonnet`
 whose `auto_merge` field is not `false`. It turns on auto-merge (squash) for
 each open, non-draft Dependabot pull request that does not have it yet; the
@@ -265,16 +265,20 @@ merge is deployed.
 
 ## Conformance
 
-[`conformance.yaml`](.github/workflows/conformance.yaml) runs
+[`conformance.yml`](.github/workflows/conformance.yml) runs
 [`tools/conformance/`](tools/conformance/) daily at 07:27 UTC, on pushes to
 `main` that change `repos.jsonnet`, `tools/conformance/`, `go.mod`, `go.sum` or
-`conformance.yaml`, and on manual runs. The program reads files from each
+`conformance.yml`, and on manual runs. The program reads files from each
 managed repository's default branch through the GitHub API and checks that they
 match `repos.jsonnet` and the shared setup:
 
 - The package ecosystems in `.github/dependabot.yml` match `dependabot`.
+- Workflow files in `.github/workflows/` are named `.yml`, not `.yaml`.
 - No `bazel-updates` or `dependabot-auto-merge` workflow exists outside
   `github-infra`.
+- Every action and reusable workflow referenced in `.github/workflows/` is
+  pinned to a 40-character commit SHA, apart from local (`./` and `$/`) references,
+  `docker://` images and entries in `tag_pinned`.
 - For a Bazel repository whose sole required check is `test`, exactly one
   workflow runs `bazel-ci` in a `test` job, with `pages_target` matching
   `pages.target`, or unset when the repository has no `pages` entry.

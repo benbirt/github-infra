@@ -80,6 +80,13 @@
             }
           }
         },
+        "tag_pinned": {
+          "description": "Actions and reusable workflows this repository may reference by tag rather than by commit, as owner/repo/path without the ref.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "uniqueItems": true
+        },
         "tofu": {
           "description": "OpenTofu root modules applied from the default branch, as tf_deploy targets.",
           "type": "array",

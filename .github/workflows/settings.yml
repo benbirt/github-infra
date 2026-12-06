@@ -14,7 +14,7 @@ on:
       - "repos.jsonnet"
       - "MODULE.bazel"
       - "MODULE.bazel.lock"
-      - ".github/workflows/settings.yaml"
+      - ".github/workflows/settings.yml"
       - ".github/workflows/tofu.yml"
   pull_request:
     paths:
@@ -22,7 +22,7 @@ on:
       - "repos.jsonnet"
       - "MODULE.bazel"
       - "MODULE.bazel.lock"
-      - ".github/workflows/settings.yaml"
+      - ".github/workflows/settings.yml"
       - ".github/workflows/tofu.yml"
   schedule:
     - cron: "43 6 * * *"

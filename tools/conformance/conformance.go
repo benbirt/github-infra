@@ -21,7 +21,8 @@ type repo struct {
 	Pages          *struct {
 		Target string `json:"target"`
 	} `json:"pages"`
-	Tofu []string `json:"tofu"`
+	Tofu      []string `json:"tofu"`
+	TagPinned []string `json:"tag_pinned"`
 }
 
 // fetcher reads a repository's default branch. A missing file returns
@@ -52,6 +53,7 @@ type workflow struct {
 }
 
 var (
+	pinned        = regexp.MustCompile(`@[0-9a-f]{40}$`)
 	bazelCI       = regexp.MustCompile(`/\.github/actions/bazel-ci(@|$)`)
 	tofuWorkflow  = regexp.MustCompile(`/\.github/workflows/tofu\.yml(@|$)`)
 	centralCopies = []string{"bazel-updates", "dependabot-auto-merge"}
@@ -94,6 +96,9 @@ func check(name string, r repo, f fetcher) ([]string, error) {
 		if ext := path.Ext(p); ext != ".yml" && ext != ".yaml" {
 			continue
 		}
+		if path.Ext(p) == ".yaml" {
+			add("%s should be named .yml, like every other workflow", p)
+		}
 		if name != "github-infra" && slices.Contains(centralCopies, strings.TrimSuffix(path.Base(p), path.Ext(p))) {
 			add("%s duplicates a workflow that github-infra runs for every repository", p)
 		}
@@ -107,6 +112,18 @@ func check(name string, r repo, f fetcher) ([]string, error) {
 			continue
 		}
 		for id, job := range w.Jobs {
+			uses := []string{job.Uses}
+			for _, s := range job.Steps {
+				uses = append(uses, s.Uses)
+			}
+			for _, u := range uses {
+				if u == "" || strings.HasPrefix(u, "./") || strings.HasPrefix(u, "$/") || strings.HasPrefix(u, "docker://") || pinned.MatchString(u) {
+					continue
+				}
+				if action, _, _ := strings.Cut(u, "@"); !slices.Contains(r.TagPinned, action) {
+					add("%s uses %s, which is not pinned to a commit", p, u)
+				}
+			}
 			if tofuWorkflow.MatchString(job.Uses) {
 				tofuTargets = append(tofuTargets, job.With["target"])
 			}

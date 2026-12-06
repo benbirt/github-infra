@@ -24,7 +24,7 @@ on:
       - "tools/conformance/**"
       - "go.mod"
       - "go.sum"
-      - ".github/workflows/conformance.yaml"
+      - ".github/workflows/conformance.yml"
   schedule:
     - cron: "27 7 * * *"
   workflow_dispatch:

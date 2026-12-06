@@ -29,16 +29,16 @@ func (f fake) dir(repo, dir string) ([]string, error) {
 func site() fakeRepo {
 	return fakeRepo{
 		".github/dependabot.yml": "version: 2\nupdates:\n  - package-ecosystem: github-actions\n  - package-ecosystem: npm\n",
-		".github/workflows/ci.yaml": `jobs:
+		".github/workflows/ci.yml": `jobs:
   test:
     steps:
-      - uses: benbirt/github-infra/.github/actions/bazel-ci@0123 # v2.1.1
+      - uses: benbirt/github-infra/.github/actions/bazel-ci@0123456789abcdef0123456789abcdef01234567 # v2.1.1
         with:
           pages_target: //site:public
 `,
 		".github/workflows/infra.yml": `jobs:
   infra:
-    uses: benbirt/github-infra/.github/workflows/tofu.yml@0123 # v2.0.0
+    uses: benbirt/github-infra/.github/workflows/tofu.yml@0123456789abcdef0123456789abcdef01234567 # v2.0.0
     with:
       target: //infra:infra
 `,
@@ -79,9 +79,9 @@ func TestDifferences(t *testing.T) {
 	}{
 		{"dependabot", func(f fakeRepo, r *repo) { r.Dependabot = []string{"github-actions"} },
 			"site: dependabot.yml updates github-actions npm; repos.jsonnet lists github-actions"},
-		{"central copy", func(f fakeRepo, r *repo) { f[".github/workflows/bazel-updates.yaml"] = "jobs: {}\n" },
-			"site: .github/workflows/bazel-updates.yaml duplicates a workflow that github-infra runs for every repository"},
-		{"no ci", func(f fakeRepo, r *repo) { delete(f, ".github/workflows/ci.yaml") },
+		{"central copy", func(f fakeRepo, r *repo) { f[".github/workflows/bazel-updates.yml"] = "jobs: {}\n" },
+			"site: .github/workflows/bazel-updates.yml duplicates a workflow that github-infra runs for every repository"},
+		{"no ci", func(f fakeRepo, r *repo) { delete(f, ".github/workflows/ci.yml") },
 			"site: no workflow runs the bazel-ci action in a job named test"},
 		{"pages", func(f fakeRepo, r *repo) { r.Pages.Target = "//:other" },
 			"site: bazel-ci builds pages_target //site:public; repos.jsonnet says //:other"},
@@ -93,6 +93,18 @@ func TestDifferences(t *testing.T) {
 			"site: tools/BUILD.bazel does not copy @bazel_style//bazelrc:shared.bazelrc"},
 		{"gitignore", func(f fakeRepo, r *repo) { f[".gitignore"] = "bazel-*\n" },
 			"site: .gitignore does not ignore .bazelrc.user"},
+		{"yaml extension", func(f fakeRepo, r *repo) { f[".github/workflows/extra.yaml"] = "jobs: {}\n" },
+			"site: .github/workflows/extra.yaml should be named .yml, like every other workflow"},
+		{"unpinned", func(f fakeRepo, r *repo) {
+			f[".github/workflows/extra.yml"] = "jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v7\n"
+		}, "site: .github/workflows/extra.yml uses actions/checkout@v7, which is not pinned to a commit"},
+		{"same repository", func(f fakeRepo, r *repo) {
+			f[".github/workflows/extra.yml"] = "jobs:\n  x:\n    uses: $/.github/workflows/common.yml\n  y:\n    steps:\n      - uses: ./.github/actions/a\n      - uses: actions/checkout@v7\n"
+		}, "site: .github/workflows/extra.yml uses actions/checkout@v7, which is not pinned to a commit"},
+		{"declared tag pin", func(f fakeRepo, r *repo) {
+			f[".github/workflows/extra.yml"] = "jobs:\n  x:\n    uses: org/repo/.github/workflows/w.yaml@v1\n  y:\n    steps:\n      - uses: actions/checkout@v7\n"
+			r.TagPinned = []string{"org/repo/.github/workflows/w.yaml"}
+		}, "site: .github/workflows/extra.yml uses actions/checkout@v7, which is not pinned to a commit"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, r := site(), siteRepo()

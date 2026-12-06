@@ -16,7 +16,7 @@ name: Bazel updates
 # merges trigger no workflows: CI would not run on the pull request, and the
 # merge would not be deployed.
 #
-# Called by scheduled-bazel-updates.yaml for every Bazel repository in
+# Called by scheduled-bazel-updates.yml for every Bazel repository in
 # repos.jsonnet; another repository can also call it directly. See README.md.
 
 on:
