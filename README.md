@@ -22,17 +22,26 @@ default-branch rulesets and GitHub Pages for every repository under `managed` in
 
 Settings change through pull requests editing `repos.jsonnet` or `github/`.
 [`settings.yml`](.github/workflows/settings.yml) calls
-[`tofu.yml`](#opentofu) for `//github:github`, planning on pull requests and
-applying on pushes and manual runs on `main`. It sets `plan_dependabot: false`
-so `ADMIN_TOKEN` never reaches Dependabot pull requests.
+[`tofu.yml`](#opentofu) for `//github:github`, planning on pull requests
+(including Dependabot's) and applying on pushes and manual runs on `main`. It
+sets `refresh_pull_requests: false` and `apply_environment: settings`.
 
-The Settings workflow uses two repository secrets:
+Pull request plans skip refresh rather than using a read-only GitHub token
+because GitHub only returns a repository's merge settings to tokens that can
+push (`github` provider issue #3382); a read-only token plans false changes.
+Changes made in GitHub's UI are found by the daily drift plan, which refreshes
+and runs in the `settings` environment.
+
+The Settings workflow uses two secrets:
 
 - `ADMIN_TOKEN`: a fine-grained personal access token with read and write access
-  to **Administration**, **Contents** and **Pages** on the managed repositories,
-  held only by this repository.
+  to **Administration**, **Contents** and **Pages** on the managed repositories.
+  Stored only in this repository's `settings` environment (deployable only from
+  `main`), not as a repository secret, so pull requests never hold a GitHub
+  token that can change settings.
 - `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with read and write access to
-  the `github-infra-tofu-state` R2 state bucket only.
+  the `github-infra-tofu-state` R2 state bucket only. Stored as a repository
+  secret and as a Dependabot secret so Dependabot pull requests can plan.
 
 ### Drift
 
@@ -46,9 +55,10 @@ run the Settings workflow manually on `main` to revert it.
 [`tofu.yml`](.github/workflows/tofu.yml) is a reusable workflow for rules_tofu
 `tf_deploy` targets. What it runs depends on the calling workflow's event:
 
-- `pull_request`: runs `<target>.plan` with `-lock=false`. Pull requests from
-  forks are skipped because they receive no secrets; Dependabot pull requests
-  are skipped when `plan_dependabot` is `false`.
+- `pull_request`: runs `<target>.plan` with `-lock=false`, and `-refresh=false`
+  when `refresh_pull_requests` is `false`. Pull requests from forks are skipped
+  because they receive no secrets; Dependabot pull requests are skipped when
+  `plan_dependabot` is `false`.
 - `push` or `workflow_dispatch` on `main`: runs `<target>.apply` with
   `-auto-approve` and `-lock-timeout=15m`.
 - `schedule`: runs `<target>.plan` with `-lock=false -detailed-exitcode`. On
@@ -79,12 +89,14 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
 
-| Input              | Default  | Meaning                                                                                                                   |
-| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `target`           | required | The `tf_deploy` target to plan and apply, such as `//infra:infra`.                                                        |
-| `r2_access_key_id` | required | ID of the token in `CLOUDFLARE_API_TOKEN`, exported as `AWS_ACCESS_KEY_ID`. Not a secret.                                 |
-| `check`            | none     | A target to `bazel run` before planning or applying.                                                                      |
-| `plan_dependabot`  | `true`   | Whether to plan Dependabot pull requests. Planning them requires the same secrets in the repository's Dependabot secrets. |
+| Input                   | Default  | Meaning                                                                                                                                                                                                                                            |
+| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `target`                | required | The `tf_deploy` target to plan and apply, such as `//infra:infra`.                                                                                                                                                                                 |
+| `r2_access_key_id`      | required | ID of the token in `CLOUDFLARE_API_TOKEN`, exported as `AWS_ACCESS_KEY_ID`. Not a secret.                                                                                                                                                          |
+| `check`                 | none     | A target to `bazel run` before planning or applying.                                                                                                                                                                                               |
+| `plan_dependabot`       | `true`   | Whether to plan Dependabot pull requests. Planning them requires the secrets pull requests use in the repository's Dependabot secrets.                                                                                                             |
+| `refresh_pull_requests` | `true`   | Whether pull request plans refresh from the providers. When `false`, plans run with `-refresh=false`, comparing configuration with state and needing no provider credentials.                                                                      |
+| `apply_environment`     | none     | GitHub environment for every event except `pull_request` (applies on `main`, manual runs and scheduled drift plans), so its secrets never reach pull requests. With an environment limited to `main`, a manual run from another branch is refused. |
 
 Secrets:
 
