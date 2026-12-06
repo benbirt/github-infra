@@ -32,12 +32,17 @@ on:
         default: ""
       updates:
         description: >-
-          Which updates to make, separated by spaces: any of bazel-version, modules, node-version, requirements and commits. node-version does nothing in a repository without rules_nodejs, requirements in one without a rules_python uv lock target, and commits in one without a git_override pinned by commit.
+          Which updates to make, separated by spaces: any of bazel-version, modules, node-version, requirements and commits. node-version does nothing in a repository without rules_nodejs, and commits in one without a git_override pinned by commit. requirements does nothing unless the requirements input names a target.
         type: string
         default: bazel-version modules node-version requirements commits
       skip_modules:
         description: >-
           Module names never to update, separated by spaces: neither their bazel_dep version nor their git_override commit. Modules named in an override are never given a registry version.
+        type: string
+        default: ""
+      requirements:
+        description: >-
+          Labels of the rules_python uv lock targets to update, separated by spaces, such as //schema:requirements.
         type: string
         default: ""
       bazelversion_files:
@@ -89,6 +94,7 @@ jobs:
         env:
           BASE: ${{ steps.base.outputs.base }}
           UPDATES: ${{ inputs.updates }}
+          REQUIREMENTS: ${{ inputs.requirements }}
           SKIP_MODULES: ${{ inputs.skip_modules }}
         run: |
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
@@ -96,8 +102,14 @@ jobs:
           entries=()
           for kind in $UPDATES; do
             case "$kind" in
-              bazel-version | modules | node-version | requirements)
+              bazel-version | modules | node-version)
                 entries+=("$(jq -cn --arg kind "$kind" '{kind: $kind, branch: "bazel-updates/\($kind)"}')")
+                ;;
+              requirements)
+                # No entry when empty so no job runs with nothing to update.
+                if [ -n "${REQUIREMENTS//[[:space:]]/}" ]; then
+                  entries+=("$(jq -cn '{kind: "requirements", branch: "bazel-updates/requirements"}')")
+                fi
                 ;;
               commits)
                 # Each git_override( ... ) block, ending at a ")" at the start
@@ -265,19 +277,17 @@ jobs:
           bazelisk-cache: true
           repository-cache: true
 
-      # Each rules_python uv lock target (the _run_locker rule) rewrites its
-      # output file with the newest allowed versions published at least three
-      # days ago. The three days match the Dependabot cooldown.
+      # The rules_python uv lock macro provides <name>.run for passing extra
+      # arguments to uv. Each target rewrites its output file with the newest
+      # allowed versions published at least three days ago. The three days
+      # match the Dependabot cooldown.
       - name: Update the Python requirements
         if: matrix.kind == 'requirements'
+        env:
+          REQUIREMENTS: ${{ inputs.requirements }}
         run: |
-          targets=$(bazel query 'kind("_run_locker rule", //...)')
-          if [ -z "$targets" ]; then
-            echo "No uv lock target, so no Python requirements to update."
-            exit 0
-          fi
-          for target in $targets; do
-            bazel run "$target" -- --upgrade --exclude-newer "3 days"
+          for target in $REQUIREMENTS; do
+            bazel run "$target.run" -- --upgrade --exclude-newer "3 days"
           done
           # Updated pins as "name old to new" and added pins as "name new".
           body=$(git diff --unified=0 | awk '

@@ -203,9 +203,10 @@ request:
   in the Bazel Central Registry that is not yanked and not a pre-release.
 - `node-version`: the newest Node in the major version already in use that
   the pinned rules_nodejs can fetch. It does nothing without rules_nodejs.
-- `requirements`: each rules_python uv `lock` target, run to rewrite its output
-  file with the newest allowed versions published at least three days ago (the
-  Dependabot cooldown). It does nothing without a uv `lock` target.
+- `requirements`: each rules_python uv `lock` target in the `requirements`
+  input, run to rewrite its output file with the newest allowed versions
+  published at least three days ago (the Dependabot cooldown). It does nothing
+  unless `requirements` names a target.
 - `commits`: each `git_override` with a `commit` and a `remote`, moved to the
   head of the remote's default branch, on its own branch
   `bazel-updates/<module>`. It does nothing without such a `git_override`.
@@ -228,6 +229,7 @@ as integration-test workspaces) keep their own `bazel_dep` versions.
 | `updates`            | `bazel-version modules node-version requirements commits` | Which of `bazel-version`, `modules`, `node-version`, `requirements` and `commits` to make, separated by spaces.                                                             |
 | `skip_modules`       | none                                                      | Modules never to update, separated by spaces: neither their `bazel_dep` version nor their `git_override` commit. Modules named in an override never get a registry version. |
 | `bazelversion_files` | `.bazelversion`                                           | The `.bazelversion` files to keep identical, separated by spaces. Glob patterns are expanded.                                                                               |
+| `requirements`       | none                                                      | Labels of the rules_python uv `lock` targets to update, separated by spaces, such as `//schema:requirements`.                                                               |
 | `auto_merge`         | `true`                                                    | Whether to turn on auto-merge (squash) once the pull request is opened.                                                                                                     |
 
 ### Token
