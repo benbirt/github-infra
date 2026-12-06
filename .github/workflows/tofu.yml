@@ -3,7 +3,8 @@ name: OpenTofu
 # Plans, applies and checks drift for a rules_tofu tf_deploy target. What runs
 # depends on the calling workflow's event:
 #
-# - pull_request: plans without the state lock.
+# - pull_request: plans without the state lock, passing -refresh=false when
+#   refresh_pull_requests is false.
 # - push or workflow_dispatch on main: applies with a 15-minute lock timeout.
 # - schedule: plans without the state lock using -detailed-exitcode. On
 #   differences, it comments on the open drift issue titled
@@ -11,9 +12,11 @@ name: OpenTofu
 #   and fails the run so GitHub sends a failure notification. Once a scheduled
 #   run finds no differences, it closes that issue.
 #
-# State lives in Cloudflare R2, authenticated with CLOUDFLARE_API_TOKEN and its
-# token ID in r2_access_key_id. The calling workflow grants issues: write,
-# chooses the triggering paths and sets the schedule. See README.md.
+# When apply_environment is set, every event except pull_request runs in that
+# environment so its secrets never reach pull requests. State lives in
+# Cloudflare R2, authenticated with CLOUDFLARE_API_TOKEN and its token ID in
+# r2_access_key_id. The calling workflow grants issues: write, chooses the
+# triggering paths and sets the schedule. See README.md.
 
 on:
   workflow_call:
@@ -34,9 +37,19 @@ on:
         default: ""
       plan_dependabot:
         description: >-
-          Whether to plan Dependabot pull requests. Planning them requires the same secrets in the repository's Dependabot secrets.
+          Whether to plan Dependabot pull requests. Planning them requires the secrets pull requests use in the repository's Dependabot secrets.
         type: boolean
         default: true
+      refresh_pull_requests:
+        description: >-
+          Whether pull request plans refresh from the providers. When false, plans run with -refresh=false, comparing configuration with state and needing no provider credentials.
+        type: boolean
+        default: true
+      apply_environment:
+        description: >-
+          GitHub environment for every event except pull_request (applies, manual runs and scheduled drift plans), keeping its secrets out of pull requests. Empty for none.
+        type: string
+        default: ""
     secrets:
       CLOUDFLARE_API_TOKEN:
         description: >-
@@ -59,6 +72,9 @@ jobs:
     # pull requests when plan_dependabot is false.
     if: >-
       github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && (inputs.plan_dependabot || github.event.pull_request.user.login != 'dependabot[bot]'))
+    # Empty on pull requests so environment secrets stay out of them; an
+    # environment limited to main also refuses manual runs from other branches.
+    environment: ${{ github.event_name != 'pull_request' && inputs.apply_environment || '' }}
     runs-on: ubuntu-latest
     # Scoped per target: each pull request gets its own plan group where a
     # newer push cancels an earlier run; drift runs share a group; applies
@@ -72,6 +88,7 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.ADMIN_TOKEN }}
       POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
       TARGET: ${{ inputs.target }}
+      REFRESH: ${{ !inputs.refresh_pull_requests && '-refresh=false' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,7 +113,9 @@ jobs:
         run: bazel run --lockfile_mode=error "$CHECK"
       - name: Plan
         if: github.event_name == 'pull_request'
-        run: bazel run --lockfile_mode=error "$TARGET.plan" -- -lock=false -no-color
+        run: |
+          # shellcheck disable=SC2086 # REFRESH is empty or one flag
+          bazel run --lockfile_mode=error "$TARGET.plan" -- -lock=false -no-color $REFRESH
       - name: Apply
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         run: bazel run --lockfile_mode=error "$TARGET.apply" -- -lock-timeout=15m -auto-approve -no-color
