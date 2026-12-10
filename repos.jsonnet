@@ -54,12 +54,6 @@ local bazel = { build: 'bazel', required_checks: ['test'] };
     },
 
     'github-infra': bazel {
-      // The Settings workflow does not plan Dependabot pull requests so
-      // ADMIN_TOKEN never reaches them; an auto-merged provider update would
-      // apply without a plan. Stays manual until issue #21 gives them a
-      // read-only plan. As a side effect, this repository's Bazel updates also
-      // wait for a person.
-      auto_merge: false,
       description: 'Shared configuration for the benbirt GitHub account: the repository list, managed repository settings and reusable GitHub Actions workflows.',
       dependabot: ['github-actions', 'opentofu', 'gomod'],
       bazel_updates: { requirements: ['//schema:requirements'] },
