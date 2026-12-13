@@ -137,6 +137,14 @@ resource "github_repository_pages" "this" {
   cname      = each.value.pages.domain
   # Unset rather than false: the provider would send false just the same.
   https_enforced = contains(local.pages_awaiting_certificate, each.key) ? null : true
+
+  lifecycle {
+    # A site that leaves this configuration is forgotten, not deleted: deleting
+    # it takes the site offline and discards its certificate. Renaming a
+    # repository would otherwise do that, because the provider replaces the
+    # site when its repository's name changes.
+    destroy = false
+  }
 }
 
 # Turns on Dependabot alerts: GitHub warns when a dependency has a known
