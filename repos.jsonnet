@@ -103,6 +103,12 @@ local bazel = { build: 'bazel', required_checks: ['test'] };
       },
     },
 
+    skyjo: bazel {
+      description: 'A scorecard for the card game Skyjo',
+      dependabot: ['github-actions'],
+      pages: { target: '//:public', domain: 'skyjo.benbirt.io' },
+    },
+
     'song-of-time': {
       description: 'Declarative, reproducible, impermanent NixOS config for termina',
       visibility: 'private',
