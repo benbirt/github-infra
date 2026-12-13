@@ -18,7 +18,14 @@ fields and their defaults.
 
 The OpenTofu module in [`github/`](github/) manages repository settings,
 default-branch rulesets and GitHub Pages for every repository under `managed` in
-`repos.jsonnet`. See [`github/repos.tf`](github/repos.tf) for what is set.
+`repos.jsonnet`; see [`github/repos.tf`](github/repos.tf). It also manages a
+Cloudflare R2 state bucket in the EU jurisdiction for every managed repository
+with `tofu` targets in `repos.jsonnet`; see
+[`github/state.tf`](github/state.tf). Each bucket is named
+`<repository>-tofu-state` with dots replaced by hyphens, such as
+`benbirt-io-tofu-state` for `benbirt.io`, and has `prevent_destroy`. Only the
+bucket is created; see [R2 state credentials](#r2-state-credentials) for the
+repository's API token.
 
 Settings change through pull requests editing `repos.jsonnet` or `github/`.
 [`settings.yml`](.github/workflows/settings.yml) calls
@@ -29,8 +36,8 @@ sets `refresh_pull_requests: false` and `apply_environment: settings`.
 Pull request plans skip refresh rather than using a read-only GitHub token
 because GitHub only returns a repository's merge settings to tokens that can
 push (`github` provider issue #3382); a read-only token plans false changes.
-Changes made in GitHub's UI are found by the daily drift plan, which refreshes
-and runs in the `settings` environment.
+Changes made in GitHub or Cloudflare are found by the daily drift plan, which
+refreshes and runs in the `settings` environment.
 
 The Settings workflow uses two secrets:
 
@@ -39,9 +46,14 @@ The Settings workflow uses two secrets:
   Stored only in this repository's `settings` environment (deployable only from
   `main`), not as a repository secret, so pull requests never hold a GitHub
   token that can change settings.
-- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with read and write access to
-  the `github-infra-tofu-state` R2 state bucket only. Stored as a repository
-  secret and as a Dependabot secret so Dependabot pull requests can plan.
+- `CLOUDFLARE_API_TOKEN`: the `github-infra-tofu` Cloudflare API token, used
+  both for this configuration's state and by the `cloudflare` provider. It needs
+  **Workers R2 Storage: Edit** at account scope to manage buckets, which also
+  lets it read and write every repository's state bucket. Stored as a repository
+  secret and as a Dependabot secret so pull requests, including Dependabot's,
+  can plan. Pull request plans therefore hold this token, and need its R2
+  permission when importing a bucket because an `import` block reads from
+  Cloudflare even with `-refresh=false`.
 
 ### Drift
 
@@ -95,7 +107,7 @@ jobs:
 | `r2_access_key_id`      | required | ID of the token in `CLOUDFLARE_API_TOKEN`, exported as `AWS_ACCESS_KEY_ID`. Not a secret.                                                                                                                                                          |
 | `check`                 | none     | A target to `bazel run` before planning or applying.                                                                                                                                                                                               |
 | `plan_dependabot`       | `true`   | Whether to plan Dependabot pull requests. Planning them requires the secrets pull requests use in the repository's Dependabot secrets.                                                                                                             |
-| `refresh_pull_requests` | `true`   | Whether pull request plans refresh from the providers. When `false`, plans run with `-refresh=false`, comparing configuration with state and needing no provider credentials.                                                                      |
+| `refresh_pull_requests` | `true`   | Whether pull request plans refresh from the providers. When `false`, plans run with `-refresh=false`, comparing configuration with state and needing no provider credentials unless importing resources.                                           |
 | `apply_environment`     | none     | GitHub environment for every event except `pull_request` (applies on `main`, manual runs and scheduled drift plans), so its secrets never reach pull requests. With an environment limited to `main`, a manual run from another branch is refused. |
 
 Secrets:
@@ -108,6 +120,11 @@ Secrets:
 - `POSTHOG_API_KEY` (optional): API key read by the `posthog` provider.
 
 ### R2 state credentials
+
+[`github/state.tf`](github/state.tf) manages each repository's state bucket, but
+its Cloudflare account API token is made by hand with **Object Read & Write** on
+that bucket alone. For `github-infra`'s own token, see
+[Repository settings](#repository-settings).
 
 [R2's S3 API](https://developers.cloudflare.com/r2/api/tokens/) takes an API
 token's ID as the access key ID and the token's SHA-256 as the secret access

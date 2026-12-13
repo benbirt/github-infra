@@ -1,12 +1,16 @@
 # OpenTofu configuration for the managed repositories in repos.jsonnet.
-# See github/BUILD.bazel for the Bazel targets and repos.tf for the managed
-# settings.
+# See github/BUILD.bazel for the Bazel targets, repos.tf for the managed
+# settings and state.tf for the R2 state buckets.
 
 terraform {
   required_providers {
     github = {
       source  = "integrations/github"
       version = "6.13.0"
+    }
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "5.30.0"
     }
   }
 
