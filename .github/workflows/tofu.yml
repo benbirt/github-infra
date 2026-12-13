@@ -42,7 +42,7 @@ on:
         default: true
       refresh_pull_requests:
         description: >-
-          Whether pull request plans refresh from the providers. When false, plans run with -refresh=false, comparing configuration with state and needing no provider credentials.
+          Whether pull request plans refresh from the providers. When false, plans run with -refresh=false, comparing configuration with state and needing no provider credentials unless importing resources.
         type: boolean
         default: true
       apply_environment:

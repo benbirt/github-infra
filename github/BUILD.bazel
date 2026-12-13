@@ -8,5 +8,8 @@ tf_deploy(
     name = "github",
     srcs = glob(["*.tf"]),
     data = ["//:repos"],
-    providers = ["@tf_providers//integrations/github"],
+    providers = [
+        "@tf_providers//cloudflare/cloudflare",
+        "@tf_providers//integrations/github",
+    ],
 )
