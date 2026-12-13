@@ -15,7 +15,6 @@ locals {
   # Buckets that existed before this file. Each is imported once its
   # repository has `tofu` targets; delete a name once its bucket is in state.
   state_buckets_to_import = setintersection(keys(local.state_buckets), [
-    "flip7-scorecard",
     "skyjo",
   ])
 }
