@@ -119,12 +119,14 @@ resource "github_repository_ruleset" "default_branch" {
 # Workflow-built GitHub Pages with custom domain and enforced HTTPS for
 # repositories that set `pages`.
 #
-# GitHub refuses to enforce HTTPS until it has issued the domain's certificate,
-# which it only starts once the domain is set. A new site is therefore created
-# in two applies: list the repository in pages_awaiting_certificate, apply, wait
-# for the certificate, then take it off the list.
+# Creating a site takes three applies with provider 6.13.0, which never sends
+# the domain when it creates one: it sends https_enforced alone, and GitHub
+# refuses that with "The certificate does not exist yet". List the new
+# repository in pages_awaiting_certificate and apply, which creates the site
+# without a domain. Apply again (re-run the workflow), which sets the domain.
+# Once GitHub has issued the certificate, take the repository off the list.
 locals {
-  pages_awaiting_certificate = ["skyjo"]
+  pages_awaiting_certificate = []
 }
 
 resource "github_repository_pages" "this" {
@@ -133,8 +135,7 @@ resource "github_repository_pages" "this" {
   repository = github_repository.this[each.key].name
   build_type = "workflow"
   cname      = each.value.pages.domain
-  # Unset rather than false: the provider sends false, and GitHub refuses the
-  # field itself while there is no certificate.
+  # Unset rather than false: the provider would send false just the same.
   https_enforced = contains(local.pages_awaiting_certificate, each.key) ? null : true
 }
 
