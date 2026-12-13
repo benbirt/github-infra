@@ -12,11 +12,6 @@ locals {
     name => "${replace(name, ".", "-")}-tofu-state" if length(try(repo.tofu, [])) > 0
   }
 
-  # Buckets that existed before this file. Each is imported once its
-  # repository has `tofu` targets; delete a name once its bucket is in state.
-  state_buckets_to_import = setintersection(keys(local.state_buckets), [
-    "skyjo",
-  ])
 }
 
 # Authenticates from CLOUDFLARE_API_TOKEN, the token that also reaches this
@@ -34,14 +29,7 @@ resource "cloudflare_r2_bucket" "state" {
     # Losing a bucket loses the state in it.
     prevent_destroy = true
     # Cloudflare only honours location when a bucket is first created, and the
-    # imported buckets already have one set by hand.
+    # buckets made before this file had theirs set by hand.
     ignore_changes = [location]
   }
-}
-
-import {
-  for_each = local.state_buckets_to_import
-
-  to = cloudflare_r2_bucket.state[each.key]
-  id = "${local.cloudflare_account_id}/${local.state_buckets[each.key]}/eu"
 }
