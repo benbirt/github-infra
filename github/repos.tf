@@ -137,14 +137,6 @@ resource "github_repository_pages" "this" {
   cname      = each.value.pages.domain
   # Unset rather than false: the provider would send false just the same.
   https_enforced = contains(local.pages_awaiting_certificate, each.key) ? null : true
-
-  lifecycle {
-    # A site that leaves this configuration is forgotten, not deleted: deleting
-    # it takes the site offline and discards its certificate. Renaming a
-    # repository would otherwise do that, because the provider replaces the
-    # site when its repository's name changes.
-    destroy = false
-  }
 }
 
 # Turns on Dependabot alerts: GitHub warns when a dependency has a known
@@ -165,37 +157,3 @@ resource "github_repository_dependabot_security_updates" "this" {
   enabled    = true
 }
 
-# skyjo was renamed to skyjo-scorecard. The provider renames a repository in
-# place, and these keep its other settings under the new name. Delete this
-# once it has been applied.
-moved {
-  from = github_repository.this["skyjo"]
-  to   = github_repository.this["skyjo-scorecard"]
-}
-
-moved {
-  from = github_repository_ruleset.default_branch["skyjo"]
-  to   = github_repository_ruleset.default_branch["skyjo-scorecard"]
-}
-
-moved {
-  from = github_repository_vulnerability_alerts.this["skyjo"]
-  to   = github_repository_vulnerability_alerts.this["skyjo-scorecard"]
-}
-
-moved {
-  from = github_repository_dependabot_security_updates.this["skyjo"]
-  to   = github_repository_dependabot_security_updates.this["skyjo-scorecard"]
-}
-
-moved {
-  from = cloudflare_r2_bucket.state["skyjo"]
-  to   = cloudflare_r2_bucket.state["skyjo-scorecard"]
-}
-
-# The Pages site could not move with them: the provider would have replaced
-# it. The rename forgot it under the old name, and this takes it up again.
-import {
-  to = github_repository_pages.this["skyjo-scorecard"]
-  id = "skyjo-scorecard"
-}
