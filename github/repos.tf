@@ -130,10 +130,7 @@ locals {
 }
 
 resource "github_repository_pages" "this" {
-  for_each = {
-    for name, repo in local.repos : name => repo
-    if can(repo.pages) && !contains(local.pages_awaiting_import, name)
-  }
+  for_each = { for name, repo in local.repos : name => repo if can(repo.pages) }
 
   repository = github_repository.this[each.key].name
   build_type = "workflow"
@@ -196,9 +193,9 @@ moved {
   to   = cloudflare_r2_bucket.state["skyjo-scorecard"]
 }
 
-# The Pages site cannot move with them: the provider would replace it. It is
-# left out here, so that this apply forgets it under the old name, and is
-# imported under the new name by the next change.
-locals {
-  pages_awaiting_import = ["skyjo-scorecard"]
+# The Pages site could not move with them: the provider would have replaced
+# it. The rename forgot it under the old name, and this takes it up again.
+import {
+  to = github_repository_pages.this["skyjo-scorecard"]
+  id = "skyjo-scorecard"
 }
