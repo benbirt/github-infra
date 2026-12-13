@@ -36,7 +36,7 @@ local bazel = { build: 'bazel', required_checks: ['test'] };
 
     'flip7-scorecard': bazel {
       description: 'A scorecard for the card game Flip 7, with With a Vengeance negative scores',
-      dependabot: ['github-actions'],
+      dependabot: ['npm', 'github-actions'],
       pages: { target: '//:public', domain: 'flip7.benbirt.io' },
     },
 
