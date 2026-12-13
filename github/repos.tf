@@ -130,10 +130,12 @@ locals {
 resource "github_repository_pages" "this" {
   for_each = { for name, repo in local.repos : name => repo if can(repo.pages) }
 
-  repository     = github_repository.this[each.key].name
-  build_type     = "workflow"
-  cname          = each.value.pages.domain
-  https_enforced = !contains(local.pages_awaiting_certificate, each.key)
+  repository = github_repository.this[each.key].name
+  build_type = "workflow"
+  cname      = each.value.pages.domain
+  # Unset rather than false: the provider sends false, and GitHub refuses the
+  # field itself while there is no certificate.
+  https_enforced = contains(local.pages_awaiting_certificate, each.key) ? null : true
 }
 
 # Turns on Dependabot alerts: GitHub warns when a dependency has a known
