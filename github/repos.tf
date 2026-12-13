@@ -118,13 +118,22 @@ resource "github_repository_ruleset" "default_branch" {
 
 # Workflow-built GitHub Pages with custom domain and enforced HTTPS for
 # repositories that set `pages`.
+#
+# GitHub refuses to enforce HTTPS until it has issued the domain's certificate,
+# which it only starts once the domain is set. A new site is therefore created
+# in two applies: list the repository in pages_awaiting_certificate, apply, wait
+# for the certificate, then take it off the list.
+locals {
+  pages_awaiting_certificate = ["skyjo"]
+}
+
 resource "github_repository_pages" "this" {
   for_each = { for name, repo in local.repos : name => repo if can(repo.pages) }
 
   repository     = github_repository.this[each.key].name
   build_type     = "workflow"
   cname          = each.value.pages.domain
-  https_enforced = true
+  https_enforced = !contains(local.pages_awaiting_certificate, each.key)
 }
 
 # Turns on Dependabot alerts: GitHub warns when a dependency has a known
