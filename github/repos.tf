@@ -130,7 +130,10 @@ locals {
 }
 
 resource "github_repository_pages" "this" {
-  for_each = { for name, repo in local.repos : name => repo if can(repo.pages) }
+  for_each = {
+    for name, repo in local.repos : name => repo
+    if can(repo.pages) && !contains(local.pages_awaiting_import, name)
+  }
 
   repository = github_repository.this[each.key].name
   build_type = "workflow"
@@ -163,4 +166,39 @@ resource "github_repository_dependabot_security_updates" "this" {
 
   repository = github_repository_vulnerability_alerts.this[each.key].repository
   enabled    = true
+}
+
+# skyjo was renamed to skyjo-scorecard. The provider renames a repository in
+# place, and these keep its other settings under the new name. Delete this
+# once it has been applied.
+moved {
+  from = github_repository.this["skyjo"]
+  to   = github_repository.this["skyjo-scorecard"]
+}
+
+moved {
+  from = github_repository_ruleset.default_branch["skyjo"]
+  to   = github_repository_ruleset.default_branch["skyjo-scorecard"]
+}
+
+moved {
+  from = github_repository_vulnerability_alerts.this["skyjo"]
+  to   = github_repository_vulnerability_alerts.this["skyjo-scorecard"]
+}
+
+moved {
+  from = github_repository_dependabot_security_updates.this["skyjo"]
+  to   = github_repository_dependabot_security_updates.this["skyjo-scorecard"]
+}
+
+moved {
+  from = cloudflare_r2_bucket.state["skyjo"]
+  to   = cloudflare_r2_bucket.state["skyjo-scorecard"]
+}
+
+# The Pages site cannot move with them: the provider would replace it. It is
+# left out here, so that this apply forgets it under the old name, and is
+# imported under the new name by the next change.
+locals {
+  pages_awaiting_import = ["skyjo-scorecard"]
 }
