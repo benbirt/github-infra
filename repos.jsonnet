@@ -105,8 +105,9 @@ local bazel = { build: 'bazel', required_checks: ['test'] };
 
     skyjo: bazel {
       description: 'A scorecard for the card game Skyjo',
-      dependabot: ['npm', 'github-actions'],
+      dependabot: ['npm', 'opentofu', 'github-actions'],
       pages: { target: '//:public', domain: 'skyjo.benbirt.io' },
+      tofu: ['//posthog:posthog'],
     },
 
     'song-of-time': {
