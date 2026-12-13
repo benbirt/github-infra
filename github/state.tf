@@ -9,7 +9,14 @@ locals {
 
   state_buckets = {
     for name, repo in local.repos :
-    name => "${replace(name, ".", "-")}-tofu-state" if length(try(repo.tofu, [])) > 0
+    name => try(local.state_bucket_names[name], "${replace(name, ".", "-")}-tofu-state")
+    if length(try(repo.tofu, [])) > 0
+  }
+
+  # A bucket cannot be renamed, so a repository renamed after its bucket was
+  # made keeps the old name.
+  state_bucket_names = {
+    "skyjo-scorecard" = "skyjo-tofu-state"
   }
 
 }
