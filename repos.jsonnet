@@ -122,7 +122,7 @@ local bazel = { build: 'bazel', required_checks: ['test'] };
     'tlog-viewer': bazel {
       description: 'A static viewer for transparency logs that verifies what it shows, in the browser. Currently covers the PAIC tlog-tiles logs.',
       dependabot: ['npm', 'gomod', 'opentofu', 'github-actions'],
-      pages: { target: '//:site', domain: 'tlog.benbirt.io' },
+      pages: { target: '//web:site', domain: 'tlog.benbirt.io' },
       tofu: ['//posthog:posthog'],
     },
   },
