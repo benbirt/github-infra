@@ -46,7 +46,7 @@ bazel_dep(name = "platforms", version = "1.1.0", dev_dependency = True)
 
 # Validates, plans and applies the OpenTofu module in github/; see
 # github/BUILD.bazel.
-bazel_dep(name = "rules_tofu", version = "0.7.0")
+bazel_dep(name = "rules_tofu", version = "0.7.1")
 
 tofu = use_extension("@rules_tofu//toolchain:extensions.bzl", "tofu")
 use_repo(tofu, "tofu_toolchains")
