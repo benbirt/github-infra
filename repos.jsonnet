@@ -61,6 +61,12 @@ local bazel = { build: 'bazel', required_checks: ['test'] };
       tofu: ['//github:github'],
     },
 
+    intervals: bazel {
+      description: 'An interval timer for gym workouts',
+      dependabot: ['github-actions'],
+      pages: { target: '//:public', domain: 'intervals.benbirt.io' },
+    },
+
     cv: {
       visibility: 'private',
       build: 'none',
