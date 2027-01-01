@@ -117,14 +117,18 @@ resource "github_repository_ruleset" "default_branch" {
 }
 
 # Workflow-built GitHub Pages with custom domain and enforced HTTPS for
-# repositories that set `pages`.
-#
-# Creating a site takes three applies with provider 6.13.0, which never sends
-# the domain when it creates one: it sends https_enforced alone, and GitHub
-# refuses that with "The certificate does not exist yet". List the new
-# repository in pages_awaiting_certificate and apply, which creates the site
-# without a domain. Apply again (re-run the workflow), which sets the domain.
-# Once GitHub has issued the certificate, take the repository off the list.
+# repositories that set `pages`. Provider 6.13.0 never sends the domain when
+# creating a site; it sends https_enforced alone and GitHub refuses with "The
+# certificate does not exist yet". List the new repository in
+# pages_awaiting_certificate and apply to create the site without a domain, then
+# apply again (re-run the workflow) to set the domain. That leaves
+# https_enforced false. Do not let OpenTofu turn it on: any provider update that
+# does not change cname sends "cname": null, which makes GitHub remove the
+# domain. Instead, once GitHub has issued the certificate, send both values in
+# one request:
+#   gh api -X PUT repos/benbirt/<repo>/pages \
+#     -f build_type=workflow -f cname=<domain> -F https_enforced=true
+# Then take the repository off the list; the plan should show no changes.
 locals {
   pages_awaiting_certificate = []
 }
