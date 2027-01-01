@@ -126,7 +126,7 @@ resource "github_repository_ruleset" "default_branch" {
 # without a domain. Apply again (re-run the workflow), which sets the domain.
 # Once GitHub has issued the certificate, take the repository off the list.
 locals {
-  pages_awaiting_certificate = ["intervals"]
+  pages_awaiting_certificate = []
 }
 
 resource "github_repository_pages" "this" {
